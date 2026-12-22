@@ -1,0 +1,57 @@
+# Belajar Bayesian
+
+Web interaktif berbahasa Indonesia untuk belajar statistik Bayesian. Geser angkanya, lihat grafiknya berubah, lalu cocokkan dengan kode R yang sudah dijalankan.
+
+**Buka halamannya: https://ridsonap.github.io/learn-bayesian/**
+
+## Isi
+
+| Modul | Cerita kasus |
+|---|---|
+| [Teorema Bayes](https://ridsonap.github.io/learn-bayesian/#bayes) | Hasil skrining positif. Seberapa mungkin orang itu benar-benar sakit? |
+| [Prior ke posterior](https://ridsonap.github.io/learn-bayesian/#beta) | Apakah lebih dari 30% rumah tangga di desa ini belum punya sanitasi layak? |
+| [Aproksimasi grid](https://ridsonap.github.io/learn-bayesian/#grid) | Benarkah bus tepat waktu setidaknya 80%? |
+| [Importance sampling](https://ridsonap.github.io/learn-bayesian/#importance) | Berapa peluang sembuh terapi baru, jika dokter seniornya skeptis? |
+| [Aproksimasi Laplace](https://ridsonap.github.io/learn-bayesian/#laplace) | Amankah menganggap posterior proporsi cacat berbentuk normal? |
+| [Metropolis–Hastings](https://ridsonap.github.io/learn-bayesian/#metropolis) | Perlukah puskesmas membuka loket kedua? |
+| [Gibbs sampling](https://ridsonap.github.io/learn-bayesian/#gibbs) | Berapa tambahan panen untuk setiap kilogram pupuk? |
+| [Hamiltonian Monte Carlo](https://ridsonap.github.io/learn-bayesian/#hmc) | Dosis pestisida mana yang mematikan separuh hama? |
+| [Diagnostik: R-hat dan ESS](https://ridsonap.github.io/learn-bayesian/#diagnostik) | Dua timbangan berselisih. Kapan rantai MCMC layak dipercaya? |
+| [Model hierarkis](https://ridsonap.github.io/learn-bayesian/#hierarki) | Kecamatan mana yang termiskin, jika sebagian sampelnya sangat kecil? |
+
+Tiap modul memuat cerita kasus, ide dan rumus, sejarah singkat metodenya, lab dengan slider, akibat mengubah nilai, pseudocode, kode R beserta keluarannya, penyelesaian, dan satu soal. Halaman [Memilih algoritma](https://ridsonap.github.io/learn-bayesian/#pilih) merangkum kapan memakai yang mana, istilah, dan semua rujukan.
+
+## Menjalankan di komputer sendiri
+
+Unduh repo ini, lalu buka `index.html` di browser. Tidak perlu server atau internet.
+
+Skrip di folder `R/` bisa dijalankan sendiri-sendiri. Yang diperlukan:
+
+- `tidyverse` untuk semua skrip, dan `posterior` untuk skrip 06 sampai 09;
+- `cmdstanr` dan CmdStan untuk bagian Stan di `08_hmc.R` dan `10_hierarkis.R`.
+
+## Mengubah isinya
+
+`index.html` disusun dari `src/` dan `R/`, jadi jangan diedit langsung. Pembangunannya memerlukan Node.js, tanpa package tambahan.
+
+```sh
+# setelah mengubah skrip R, perbarui keluarannya
+Rscript R/03_grid.R > R/output/03_grid.txt
+
+# susun ulang halaman
+node build.mjs
+
+# cocokkan hitungan JavaScript dengan R (memerlukan posterior dan jsonlite)
+Rscript tests/check.R
+```
+
+| Berkas | Isi |
+|---|---|
+| `src/math.js` | Distribusi, algoritma, dan data kasus |
+| `src/modules.js` | Teks, slider, dan grafik tiap modul |
+| `src/history.js` | Sejarah singkat dan daftar rujukan |
+| `src/chart.js`, `src/app.js`, `src/style.css` | Penggambar grafik, navigasi, dan tampilan |
+
+## Tentang datanya
+
+Semua data kasus dibuat untuk contoh, kecuali angka uji di modul Hamiltonian Monte Carlo, yang berasal dari Racine dkk. (1986) dengan cerita yang disesuaikan.

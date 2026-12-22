@@ -29,15 +29,19 @@ const slider = (m, c) => {
   return `<div data-k="${c.k}"><label for="${id}">${c.label}<output for="${id}"></output></label><input type="range" id="${id}">${c.ket ? `<small>${c.ket}</small>` : ''}</div>`;
 };
 
+const url = d => (d.startsWith('arXiv') ? 'https://arxiv.org/abs/' + d.slice(6) : 'https://doi.org/' + d);
+const cite = k => { const [t, d] = REF[k], s = t.match(/^.*?\(\d{4}\)/)[0]; return d ? `<a href="${url(d)}" target="_blank" rel="noopener">${s}</a>` : s; };
+
 function halamanModul(m) {
-  const S = STATE[m.id] ??= awal(m), D = awal(m), R0 = m.hitung(D), z = m.solusi(R0), i = MODUL.indexOf(m), r = RSRC[m.r];
+  const S = STATE[m.id] ??= awal(m), D = awal(m), R0 = m.hitung(D), z = m.solusi(R0), i = MODUL.indexOf(m), r = RSRC[m.r], h = SEJARAH[m.id];
   const acak = m.kontrol.some(c => c.acak), sebelum = MODUL[i - 1], sesudah = MODUL[i + 1];
-  const bagian = [['cerita', 'Cerita'], ['ide', 'Ide dan rumus'], ['lab', 'Lab'], ['efek', 'Kalau diubah'], ['pseudo', 'Pseudocode'], ['r', 'Kode R'], ['solusi', 'Penyelesaian'], ['kuis', 'Cek pemahaman']];
+  const bagian = [['cerita', 'Cerita'], ['ide', 'Ide dan rumus'], ['sejarah', 'Sejarah'], ['lab', 'Lab'], ['efek', 'Kalau diubah'], ['pseudo', 'Pseudocode'], ['r', 'Kode R'], ['solusi', 'Penyelesaian'], ['kuis', 'Cek pemahaman']];
   app.innerHTML = `
   <header class="top wrap"><h1>${m.nama}</h1><p>${m.tanya}</p></header>
   <nav class="jump wrap" aria-label="Bagian halaman">${bagian.map(([k, t]) => `<button data-go="${k}">${t}</button>`).join('')}</nav>
   <section id="s-cerita" class="wrap"><h2>Cerita</h2><div class="text">${m.cerita}</div></section>
   <section id="s-ide" class="wrap" style="padding-top:0"><h2>Ide dan rumus</h2><div class="text">${m.ide}</div></section>
+  <section id="s-sejarah" class="wrap" style="padding-top:0"><h2>Sejarah singkat</h2><p class="text">${h.mengapa}</p><ol class="lini" role="list">${h.lini.map(([t, siapa, isi, ref]) => `<li><b>${t}</b><h3>${siapa}</h3><p>${isi}</p><p class="src">${ref.map(cite).join(', ')}</p></li>`).join('')}</ol></section>
   <section id="s-lab" class="lab"><div class="wrap"><h2>Lab</h2><div class="labgrid">
     <div class="ctl">${m.jalan ? '<div class="btns"><button class="b main" id="putar">Putar</button><button class="b" id="satu">Satu langkah</button></div>' : ''}${m.kontrol.map(c => slider(m, c)).join('')}
       <div class="btns">${acak ? '<button class="b" id="acak">Acak ulang</button>' : ''}<button class="b" id="reset">Kembalikan nilai awal</button></div></div>
@@ -121,7 +125,7 @@ function halamanMulai() {
     <div class="seqs"></div><p id="hsay" aria-live="polite"></p></div>
     ${chartShell({ judul: 'Keyakinan sebelum dan sesudah pelanggan terakhir' }, false)}</div></div>
   <section class="wrap"><h2>Warna selalu berarti sama</h2><div class="keys"><div style="--c:var(--prior)"><b>Prior</b>Keyakinan sebelum melihat data.</div><div style="--c:var(--data)"><b>Data dan likelihood</b>Apa yang diamati, dan seberapa cocok dengan tiap kemungkinan.</div><div style="--c:var(--post)"><b>Posterior</b>Keyakinan setelah melihat data, dihitung tepat menurut modelnya.</div><div style="--c:var(--algo)"><b>Hasil algoritma</b>Hitungan komputer yang mendekati posterior.</div></div></section>
-  <section class="wrap"><h2>Sepuluh modul, dari dasar ke pemodelan</h2><p class="text" style="margin-bottom:26px">Tiap modul berisi cerita kasus, lab interaktif, pseudocode, kode R yang sudah dijalankan, dan penyelesaiannya. Urutannya disarankan, tetapi Anda bebas melompat.</p>
+  <section class="wrap"><h2>Sepuluh modul, dari dasar ke pemodelan</h2><p class="text" style="margin-bottom:26px">Tiap modul berisi cerita kasus, sejarah singkat metodenya, lab interaktif, pseudocode, kode R yang sudah dijalankan, dan penyelesaiannya. Urutannya disarankan, tetapi Anda bebas melompat.</p>
     <div class="path">${grups.map(g => `<div><h3>${g}</h3><ul>${MODUL.filter(m => m.grup === g).map(m => `<li><a href="#${m.id}"><b>${m.nama}</b><span>${m.tanya}</span></a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
   const $ = q => app.querySelector(q);
   const g = { judul: 'Keyakinan sebelum dan sesudah pelanggan terakhir', baca: '<b>Sumbu X</b>: proporsi pelanggan puas yang mungkin. <b>Sumbu Y</b>: kepadatan peluang, makin tinggi makin dipercaya. Posterior hari ini menjadi prior untuk data berikutnya.',
@@ -142,12 +146,12 @@ function halamanMulai() {
 }
 
 function halamanPilih() {
-  const url = d => (d.startsWith('arXiv') ? 'https://arxiv.org/abs/' + d.slice(6) : 'https://doi.org/' + d);
+  const rujukan = Object.values(REF).sort((a, b) => a[0].localeCompare(b[0], 'id'));
   app.innerHTML = `<header class="top wrap"><h1>Memilih algoritma</h1><p>Mulai dari cara paling sederhana yang cukup untuk masalah Anda.</p></header>
   <section class="wrap" style="padding-top:0"><div class="x"><table class="stack"><thead><tr><th>Metode</th><th>Cocok untuk</th><th>Kelemahan</th><th>Di R</th></tr></thead><tbody>${PILIH.tabel.map(r => `<tr><td><a href="#${r[4]}">${r[0]}</a></td><td data-l="Cocok untuk">${r[1]}</td><td data-l="Kelemahan">${r[2]}</td><td data-l="Di R">${r[3]}</td></tr>`).join('')}</tbody></table></div></section>
   <section class="wrap"><h2>Langkah kerja yang aman</h2><ol class="steps"><li>Tulis pertanyaan keputusan lebih dulu, misalnya “apakah proporsinya di atas 30%?”.</li><li>Pilih model dan prior, lalu periksa apakah prior itu menghasilkan data yang masuk akal sebelum memakai data asli.</li><li>Jalankan minimal empat rantai dari titik awal yang menyebar. Periksa <a href="#diagnostik">R-hat dan ESS</a>.</li><li>Bandingkan data simulasi dari posterior dengan data asli.</li><li>Ganti prior dengan pilihan lain yang wajar. Jika kesimpulan berubah, laporkan.</li></ol></section>
   <section class="wrap"><h2>Istilah</h2><dl>${PILIH.istilah.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
-  <section class="wrap"><h2>Rujukan</h2><ul class="refs">${PILIH.rujukan.map(([t, d]) => `<li>${t}${d ? ` <a href="${url(d)}" target="_blank" rel="noopener">${d}</a>` : ''}</li>`).join('')}</ul></section>`;
+  <section class="wrap"><h2>Rujukan</h2><ul class="refs">${rujukan.map(([t, d]) => `<li>${t}${d ? ` <a href="${url(d)}" target="_blank" rel="noopener">${d}</a>` : ''}</li>`).join('')}</ul></section>`;
   redraw = () => {};
 }
 
