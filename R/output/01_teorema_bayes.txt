@@ -1,0 +1,6 @@
+ prior test_1 test_2 
+0.0200 0.1867 0.7209 
+# A tibble: 1 × 2
+  n_positive p_sick
+       <int>  <dbl>
+1      95924  0.186

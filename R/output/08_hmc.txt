@@ -1,0 +1,13 @@
+[1] 0.946
+# A tibble: 3 × 4
+  variable    mean    sd ess_bulk
+  <chr>      <dbl> <dbl>    <dbl>
+1 alpha     0.777  0.814    3498.
+2 beta      8.47   3.75     5347.
+3 ld50     -0.0842 0.110    2408.
+# A tibble: 3 × 5
+  variable    mean    sd  rhat ess_bulk
+  <chr>      <dbl> <dbl> <dbl>    <dbl>
+1 alpha     0.779  0.825 1.000    1325.
+2 beta      8.41   3.78  1.00     1206.
+3 ld50     -0.0855 0.106 1.000    2006.

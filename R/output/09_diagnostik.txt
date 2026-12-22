@@ -1,0 +1,4 @@
+                 setting prop_sd post_mean p_above_50 rhat ess_bulk
+1     spread, small step     0.6      50.1      0.500 1.75     6.15
+2 same start, small step     0.6      56.9      1.000 1.01   471.93
+3     spread, large step    14.0      50.8      0.558 1.01   647.78

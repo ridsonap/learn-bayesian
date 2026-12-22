@@ -1,0 +1,9 @@
+  x_scale alpha beta_mean beta_sd ess_beta
+1 centred  49.4     0.517  0.0895   3557.5
+2     raw  29.6     0.529  0.0942     89.4
+ 2.5% 97.5% 
+ 0.34  0.69 
+    raw centred 
+ -0.957  -0.009 
+(Intercept)       pupuk 
+     30.054       0.517 

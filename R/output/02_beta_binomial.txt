@@ -1,0 +1,4 @@
+# A tibble: 1 × 6
+  prior_mean data_mean post_mean lower upper p_above_30
+       <dbl>     <dbl>     <dbl> <dbl> <dbl>      <dbl>
+1        0.2      0.45     0.367 0.207 0.543      0.771
