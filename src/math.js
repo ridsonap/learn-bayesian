@@ -159,7 +159,7 @@ function rhat(ch) {
 // Algorithms ----
 function bayesTest(prior, sens, spec, positive = true) {
   const pd = positive ? sens : 1 - sens, ph = positive ? 1 - spec : spec;
-  return pd * prior / (pd * prior + ph * (1 - prior));
+  return prior === 0 ? 0 : pd * prior / (pd * prior + ph * (1 - prior)); // zero stays zero, even for an impossible result (0 / 0)
 }
 
 function gridPosterior(G, y, n, prior) {

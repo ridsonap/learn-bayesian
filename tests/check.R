@@ -4,13 +4,14 @@ suppressMessages(library(posterior))
 js <- jsonlite::fromJSON(paste(system2('node', 'tests/js_values.mjs', stdout = TRUE), collapse = ''))
 failed <- 0
 check <- function(name, js, r, tol) {
-  ok <- length(js) == length(r) && all(abs(js - r) <= tol)
+  ok <- length(js) == length(r) && isTRUE(all(abs(js - r) <= tol)) # NaN counts as a failure
   cat(if (ok) 'ok  ' else 'FAIL', name, if (!ok) paste('\n  js', toString(signif(js, 6)), '\n  r ', toString(signif(r, 6))), '\n')
   if (!ok) failed <<- failed + 1
 }
 integral <- function(f, lo, hi) integrate(f, lo, hi, rel.tol = 1e-10, subdivisions = 2000)$value
 
 check('bayes', js$bayes, c(.018 / (.018 + .08 * .98), .002 / (.002 + .92 * .98)), 1e-12)
+check('bayes, prior of zero', js$bayes_zero, c(0, 0), 0)
 check('beta', js$beta, c(dbeta(.3, 11, 19), pbeta(.3, 11, 19), qbeta(c(.025, .975), 11, 19), pbeta(.02, .5, 30), pbeta(.9, 200, 14)), 1e-8)
 check('normal', js$norm, c(pnorm(c(1.3, -2.4)), qnorm(c(.001, .37, .99))), 2e-7)
 grid <- unlist(lapply(c(5, 11, 21, 101, 10001), \(g) {

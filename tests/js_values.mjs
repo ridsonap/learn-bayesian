@@ -10,7 +10,7 @@ const out = new Function(`${src}
   const hb = hierarchicalBayes(K.kecY, K.kecSe);
   const is = importanceSampling(lpKlinik, 0.7, 0.8, 50000, rng(5));
   return {
-    bayes: [bayesTest(0.02, 0.9, 0.92), bayesTest(0.02, 0.9, 0.92, false)],
+    bayes: [bayesTest(0.02, 0.9, 0.92), bayesTest(0.02, 0.9, 0.92, false)], bayes_zero: [bayesTest(0, 0.9, 1), bayesTest(0, 1, 0.9, false)],
     beta: [betaPdf(0.3, 11, 19), betaCdf(0.3, 11, 19), betaInv(0.025, 11, 19), betaInv(0.975, 11, 19), betaCdf(0.02, 0.5, 30), betaCdf(0.9, 200, 14)],
     norm: [normCdf(1.3), normCdf(-2.4), normInv(0.001), normInv(0.37), normInv(0.99)],
     grid: [5, 11, 21, 101, 10001].flatMap(G => { const g = gridPosterior(G, 6, 9, prior); return [g.mean, g.above(0.8)]; }),
