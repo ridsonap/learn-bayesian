@@ -5,31 +5,74 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>Belajar Bayesian</title>
-<style>:root {
-  color-scheme: light dark;
-  --bg: light-dark(#ffffff, #191919);
-  --panel: light-dark(#f3f3f3, #232323);
-  --ink: light-dark(#191919, #efefef);
-  --muted: light-dark(#5e5e5e, #a6a6a6);
-  --grid: light-dark(#e7e7e7, #303030);
-  --axis: light-dark(#bdbdbd, #4d4d4d);
-  --rule: light-dark(#d9d9d9, #3a3a3a);
-  --deep: light-dark(#232a5c, #14183a);
+<script>/* Light and dark theme. Runs in <head>, so the first paint already has the right colours.
+   data-theme on <html> picks the palette in style.css. It follows the device; only a choice that differs from the device is remembered. */
+const KUNCI_TEMA = 'belajar-bayes-tema', akar = document.documentElement, gelap = matchMedia('(prefers-color-scheme: dark)');
+const temaPerangkat = () => (gelap.matches ? 'dark' : 'light');
+let pilihanTema = null;
+try { pilihanTema = localStorage.getItem(KUNCI_TEMA); } catch { /* storage may be blocked */ }
+
+const pasangTema = () => { akar.dataset.theme = pilihanTema ?? temaPerangkat(); };
+function gantiTema() {
+  const baru = akar.dataset.theme === 'dark' ? 'light' : 'dark';
+  pilihanTema = baru === temaPerangkat() ? null : baru;
+  try { pilihanTema ? localStorage.setItem(KUNCI_TEMA, pilihanTema) : localStorage.removeItem(KUNCI_TEMA); } catch { /* storage may be blocked */ }
+  pasangTema();
+}
+gelap.addEventListener('change', pasangTema);
+pasangTema();</script>
+<style>/* theme.js picks the palette. Plain colours, so browsers from before 2024 can read them too. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #f3f3f3;
+  --ink: #191919;
+  --muted: #5e5e5e;
+  --grid: #e7e7e7;
+  --axis: #bdbdbd;
+  --rule: #d9d9d9;
+  --deep: #232a5c;
   --on-deep: #ffffff;
-  --act: light-dark(#232a5c, #dfe3ff);
-  --on-act: light-dark(#ffffff, #14183a);
+  --act: #232a5c;
+  --on-act: #ffffff;
   /* Fixed meaning on every chart */
-  --prior: light-dark(#f47230, #e76624);
-  --data: light-dark(#00b894, #00a888);
-  --post: light-dark(#257de0, #338ced);
-  --algo: light-dark(#333333, #d6d6d6);
-  --bad: light-dark(#cf2f30, #f0686a);
-  --good: light-dark(#0a7d1c, #53c556);
+  --prior: #f47230;
+  --data: #00b894;
+  --post: #257de0;
+  --algo: #333333;
+  --bad: #cf2f30;
+  --good: #0a7d1c;
+  /* Strings, keywords and functions in the R code */
+  --str: #0b6b3a;
+  --key: #7a2ea0;
+  --fun: #1857a8;
   --sans: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-:root[data-theme=light] { color-scheme: light; }
-:root[data-theme=dark] { color-scheme: dark; }
+@media screen { /* paper always gets the light palette */
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --bg: #191919;
+    --panel: #232323;
+    --ink: #efefef;
+    --muted: #a6a6a6;
+    --grid: #303030;
+    --axis: #4d4d4d;
+    --rule: #3a3a3a;
+    --deep: #14183a;
+    --act: #dfe3ff;
+    --on-act: #14183a;
+    --prior: #e76624;
+    --data: #00a888;
+    --post: #338ced;
+    --algo: #d6d6d6;
+    --bad: #f0686a;
+    --good: #53c556;
+    --str: #7fd6a2;
+    --key: #d3a4f2;
+    --fun: #8fc1fb;
+  }
+}
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: 64px; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); overflow-x: clip; }
@@ -44,13 +87,17 @@ button, input, select { font: inherit; color: inherit; }
 /* Frame */
 .app { display: grid; grid-template-columns: 268px minmax(0, 1fr); }
 .side { background: var(--deep); color: var(--on-deep); position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 26px 14px 30px; }
-.side .brand { display: block; font-size: 21px; font-weight: 600; text-decoration: none; padding: 0 12px 18px; letter-spacing: -.01em; }
+.side .head { display: flex; justify-content: space-between; align-items: center; margin-top: -5px; padding: 0 0 13px 12px; }
+.side .brand { font-size: 21px; font-weight: 600; text-decoration: none; letter-spacing: -.01em; }
+.tema { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; border: 0; border-radius: 7px; color: var(--on-deep); cursor: pointer; }
+.tema:hover { background: rgb(255 255 255 / .1); }
+.tema svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .side p { font-size: 14px; opacity: .72; padding: 16px 12px 4px; }
 .side a.n { display: flex; justify-content: space-between; gap: 8px; padding: 7px 12px; text-decoration: none; font-size: 16px; line-height: 1.35; border-radius: 7px; }
 .side a.n:hover { background: rgb(255 255 255 / .1); }
 .side a.n[aria-current] { background: #fff; color: #191919; font-weight: 600; }
 .side a.n span { font-size: 14px; font-weight: 500; opacity: .8; }
-.side :focus-visible { outline-color: #fff; }
+.side :focus-visible, .pick :focus-visible { outline-color: #fff; }
 .pick { display: none; }
 main { padding-bottom: 80px; }
 .wrap { padding-inline: clamp(16px, 4vw, 52px); max-width: 1200px; }
@@ -132,7 +179,7 @@ td.nw { white-space: nowrap; }
 .delta span { color: var(--muted); font-size: 15px; }
 pre { background: var(--panel); border-radius: 8px; padding: 16px 18px; overflow-x: auto; font: 14px/1.6 var(--mono); tab-size: 2; }
 pre .v { font-weight: 700; background: color-mix(in srgb, var(--post) 20%, transparent); border-radius: 4px; padding: 1px 5px; }
-pre .c { color: var(--muted); } pre .s { color: light-dark(#0b6b3a, #7fd6a2); } pre .k { color: light-dark(#7a2ea0, #d3a4f2); } pre .f { color: light-dark(#1857a8, #8fc1fb); }
+pre .c { color: var(--muted); } pre .s { color: var(--str); } pre .k { color: var(--key); } pre .f { color: var(--fun); }
 .codehead { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 10px; }
 .codehead p { font-size: 15px; color: var(--muted); }
 .code { max-height: 560px; }
@@ -183,7 +230,7 @@ dt { font-weight: 600; } dd { margin: 0; max-width: 66ch; }
 @media (max-width: 860px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   .side { display: none; }
-  .pick { display: block; background: var(--deep); color: #fff; padding: 10px 16px; }
+  .pick { display: flex; gap: 4px; background: var(--deep); padding: 10px 5px 10px 16px; }
   .pick select { width: 100%; min-height: 44px; background: #fff; color: #191919; border: 0; border-radius: 7px; padding: 0 12px; font-size: 16px; }
   .hero .wrap, .path { grid-template-columns: minmax(0, 1fr); }
   .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -203,8 +250,8 @@ dt { font-weight: 600; } dd { margin: 0; max-width: 66ch; }
 </head>
 <body>
 <div class="app">
-  <aside class="side"><a class="brand" href="#mulai">Belajar Bayesian</a><nav id="nav" aria-label="Modul"></nav></aside>
-  <div class="pick"><select id="pick" aria-label="Pilih modul"></select></div>
+  <aside class="side"><div class="head"><a class="brand" href="#mulai">Belajar Bayesian</a><button class="tema" type="button"></button></div><nav id="nav" aria-label="Modul"></nav></aside>
+  <div class="pick"><select id="pick" aria-label="Pilih modul"></select><button class="tema" type="button"></button></div>
   <main id="isi"></main>
 </div>
 <script type="application/json" id="rsrc">{"01_teorema_bayes":{"kode":"library(tidyverse)\n\n# Inputs ----\nprior \u003c- 0.02  # P(sick), prevalence\nsens \u003c- 0.90   # P(positive | sick)\nspec \u003c- 0.92   # P(negative | healthy)\n\n# Bayes' theorem ----\nupdate_positive \u003c- function(prior, sens, spec) {\n  evidence \u003c- sens * prior + (1 - spec) * (1 - prior)\n  sens * prior / evidence\n}\n\nafter_test_1 \u003c- update_positive(prior, sens, spec)\nafter_test_2 \u003c- update_positive(after_test_1, sens, spec)  # posterior becomes prior\n\nround(c(prior = prior, test_1 = after_test_1, test_2 = after_test_2), 4)\n\n# Check by simulating one million people ----\nset.seed(1)\ndf_sim \u003c- tibble(\n  sick = rbinom(n = 1e6, size = 1, prob = prior),\n  positive = rbinom(n = 1e6, size = 1, prob = if_else(sick == 1, sens, 1 - spec))\n)\n\ndf_sim |> \n  filter(positive == 1) |> \n  summarise(\n    n_positive = n(),\n    p_sick = mean(sick)\n  )\n\n# Effect of the prior ----\ntibble(prior = seq(0.001, 0.5, by = 0.001)) |> \n  mutate(\n    posterior = update_positive(prior, sens, spec)\n  ) |> \n  ggplot(aes(x = prior, y = posterior)) +\n  geom_line() +\n  labs(\n    x = 'Prior: P(sakit) sebelum tes',\n    y = 'Posterior: P(sakit | tes positif)'\n  )","hasil":" prior test_1 test_2 \n0.0200 0.1867 0.7209 \n# A tibble: 1 × 2\n  n_positive p_sick\n       \u003cint>  \u003cdbl>\n1      95924  0.186"},"02_beta_binomial":{"kode":"library(tidyverse)\n\n# Prior and data ----\na \u003c- 2\nb \u003c- 8\ny \u003c- 9   # households without proper sanitation\nn \u003c- 20  # households visited\n\n# Conjugate update ----\na_post \u003c- a + y\nb_post \u003c- b + n - y\n\ntibble(\n  prior_mean = a / (a + b),\n  data_mean = y / n,\n  post_mean = a_post / (a_post + b_post),\n  lower = qbeta(0.025, a_post, b_post),\n  upper = qbeta(0.975, a_post, b_post),\n  p_above_30 = pbeta(0.30, a_post, b_post, lower.tail = FALSE)\n) |> \n  round(4)\n\n# Prior, likelihood, posterior on one plot ----\ntibble(theta = seq(0, 1, length.out = 501)) |> \n  mutate(\n    Prior = dbeta(theta, a, b),\n    Likelihood = dbeta(theta, y + 1, n - y + 1),  # likelihood scaled to area 1\n    Posterior = dbeta(theta, a_post, b_post)\n  ) |> \n  pivot_longer(\n    cols = -theta,\n    names_to = 'curve',\n    values_to = 'density'\n  ) |> \n  ggplot(aes(x = theta, y = density, colour = curve)) +\n  geom_line() +\n  labs(\n    x = 'Proporsi rumah tangga tanpa sanitasi layak',\n    y = 'Kepadatan peluang',\n    colour = NULL\n  )","hasil":"# A tibble: 1 × 6\n  prior_mean data_mean post_mean lower upper p_above_30\n       \u003cdbl>     \u003cdbl>     \u003cdbl> \u003cdbl> \u003cdbl>      \u003cdbl>\n1        0.2      0.45     0.367 0.207 0.543      0.771"},"03_grid":{"kode":"library(tidyverse)\n\ny \u003c- 6  # trips on time\nn \u003c- 9  # trips observed\n\n# Grid approximation ----\ngrid_posterior \u003c- function(n_grid) {\n  tibble(theta = seq(0, 1, length.out = n_grid)) |> \n    mutate(\n      prior = if_else(theta \u003c 0.5, 0, 1),\n      likelihood = dbinom(y, size = n, prob = theta),\n      unnormalised = prior * likelihood,\n      posterior = unnormalised / sum(unnormalised)\n    )\n}\n\n# Coarse grid versus fine grid ----\ntibble(n_grid = c(5, 11, 21, 101, 10001)) |> \n  mutate(\n    df_grid = map(n_grid, grid_posterior),\n    post_mean = map_dbl(df_grid, \\(df) sum(df$theta * df$posterior)),\n    p_above_80 = map_dbl(df_grid, \\(df) sum(df$posterior[df$theta > 0.8]))\n  ) |> \n  select(-df_grid) |> \n  as.data.frame() |> \n  print(digits = 4)\n\n# Draw samples from the grid ----\nset.seed(1)\ndf_grid \u003c- grid_posterior(n_grid = 1001)\ndraws \u003c- sample(df_grid$theta, size = 1e4, replace = TRUE, prob = df_grid$posterior)\nquantile(draws, probs = c(0.025, 0.5, 0.975))\n\nggplot(df_grid, aes(x = theta, y = posterior)) +\n  geom_line() +\n  labs(\n    x = 'Peluang bus tepat waktu',\n    y = 'Peluang posterior per titik grid'\n  )","hasil":"  n_grid post_mean p_above_80\n1      5    0.6469    0.00000\n2     11    0.6653    0.04946\n3     21    0.6729    0.09184\n4    101    0.6796    0.13414\n5  10001    0.6814    0.14584\n 2.5%   50% 97.5% \n0.513 0.676 0.878"},"04_importance_sampling":{"kode":"library(tidyverse)\n\ny \u003c- 9   # patients recovered\nn \u003c- 12  # patients treated\n\n# Unnormalised log posterior, eta = logit(theta) ----\nlog_target \u003c- function(eta) {\n  dbinom(y, size = n, prob = plogis(eta), log = TRUE) +\n    dnorm(eta, mean = 0, sd = 1, log = TRUE)\n}\n\n# Importance sampling ----\nimportance_sampling \u003c- function(n_draw, m, s) {\n  eta \u003c- rnorm(n_draw, mean = m, sd = s)\n  log_w \u003c- log_target(eta) - dnorm(eta, mean = m, sd = s, log = TRUE)\n  w \u003c- exp(log_w - max(log_w))  # subtract the max to avoid underflow\n  w \u003c- w / sum(w)\n\n  tibble(\n    m = m,\n    s = s,\n    estimate = sum(w * plogis(eta)),\n    ess = 1 / sum(w^2),\n    max_weight = max(w)\n  )\n}\n\nset.seed(1)\nbind_rows(\n  importance_sampling(n_draw = 2000, m = 0.7, s = 0.8),  # good proposal\n  importance_sampling(n_draw = 2000, m = 0.7, s = 4),    # too wide\n  importance_sampling(n_draw = 2000, m = -2, s = 0.6)    # wrong place\n) |> \n  as.data.frame() |> \n  print(digits = 3)\n\n# Exact answer by numerical integration ----\nz \u003c- integrate(\\(e) exp(log_target(e)), -10, 10)$value\nexact \u003c- integrate(\\(e) plogis(e) * exp(log_target(e)), -10, 10)$value / z\nround(exact, 4)","hasil":"     m   s estimate     ess max_weight\n1  0.7 0.8    0.681 1632.27   0.000771\n2  0.7 4.0    0.679  379.27   0.003649\n3 -2.0 0.6    0.382    8.77   0.281454\n[1] 0.6821"},"05_laplace":{"kode":"library(tidyverse)\n\ny \u003c- 2   # underweight packs\nn \u003c- 20  # packs inspected\n\n# Log posterior on two scales (flat prior on theta) ----\nlp_theta \u003c- function(theta) {\n  dbeta(theta, y + 1, n - y + 1, log = TRUE)\n}\nlp_logit \u003c- function(eta) {\n  theta \u003c- plogis(eta)\n  lp_theta(theta) + log(theta) + log1p(-theta)  # add the log Jacobian\n}\n\n# Laplace: find the peak, then measure its curvature ----\nlaplace \u003c- function(lp, start) {\n  fit \u003c- optim(\n    par = start,\n    fn = \\(p) -lp(p),\n    method = 'BFGS',\n    hessian = TRUE\n  )\n  c(mode = fit$par, sd = sqrt(1 / fit$hessian[1, 1]))\n}\n\nla_theta \u003c- laplace(lp_theta, start = 0.15)\nla_logit \u003c- laplace(lp_logit, start = -2)\n\n# Compare 95% intervals ----\nz \u003c- c(-1.96, 1.96)\nrbind(\n  exact = qbeta(c(0.025, 0.975), y + 1, n - y + 1),\n  laplace_theta = la_theta['mode'] + z * la_theta['sd'],\n  laplace_logit = plogis(la_logit['mode'] + z * la_logit['sd'])\n) |> \n  round(4)\n\n# Probability mass that leaks below zero on the theta scale ----\nround(pnorm(0, la_theta['mode'], la_theta['sd']), 4) |> \n  unname()","hasil":"                 [,1]   [,2]\nexact          0.0305 0.3038\nlaplace_theta -0.0315 0.2315\nlaplace_logit  0.0446 0.3479\n[1] 0.068"},"06_metropolis":{"kode":"library(tidyverse)\n\ny \u003c- c(4, 7, 3, 6, 5, 8, 4)  # visitors per hour\n\n# Unnormalised log posterior ----\nlog_post \u003c- function(lambda) {\n  if (lambda \u003c= 0) return(-Inf)\n  sum(dpois(y, lambda = lambda, log = TRUE)) +\n    dlnorm(lambda, meanlog = log(4), sdlog = 0.5, log = TRUE)\n}\n\n# Random-walk Metropolis ----\nmetropolis \u003c- function(n_iter, start, prop_sd) {\n  draws \u003c- numeric(n_iter)\n  accepted \u003c- 0\n  current \u003c- start\n\n  for (i in seq_len(n_iter)) {\n    proposal \u003c- rnorm(1, mean = current, sd = prop_sd)\n    log_ratio \u003c- log_post(proposal) - log_post(current)\n    if (log(runif(1)) \u003c log_ratio) {\n      current \u003c- proposal\n      accepted \u003c- accepted + 1\n    }\n    draws[i] \u003c- current  # a rejection repeats the old value\n  }\n\n  list(draws = draws, accept_rate = accepted / n_iter)\n}\n\n# Effect of the proposal sd ----\nset.seed(1)\ntibble(prop_sd = c(0.1, 2, 15)) |> \n  mutate(\n    fit = map(prop_sd, \\(s) metropolis(n_iter = 6000, start = 10, prop_sd = s)),\n    accept_rate = map_dbl(fit, 'accept_rate'),\n    post_mean = map_dbl(fit, \\(f) mean(f$draws[-(1:1000)])),\n    ess = map_dbl(fit, \\(f) posterior::ess_mean(f$draws[-(1:1000)]))\n  ) |> \n  select(-fit) |> \n  as.data.frame() |> \n  print(digits = 3)\n\n# Exact answer by numerical integration ----\nkernel \u003c- Vectorize(\\(l) exp(log_post(l)))\nz \u003c- integrate(kernel, 0, 30, rel.tol = 1e-10)$value\nround(integrate(\\(l) l * kernel(l), 0, 30, rel.tol = 1e-10)$value / z, 4)\n\n# Answer the question: is the mean above 6 visitors per hour? ----\ndraws \u003c- metropolis(n_iter = 20000, start = 5, prop_sd = 2)$draws[-(1:1000)]\nround(quantile(draws, probs = c(0.025, 0.5, 0.975)), 2)\nround(mean(draws > 6), 2)\n\n# Trace plot ----\ndf_trace \u003c- tibble(\n  lambda = metropolis(n_iter = 1000, start = 10, prop_sd = 2)$draws,\n  iteration = seq_along(lambda)\n)\n\nggplot(df_trace, aes(x = iteration, y = lambda)) +\n  geom_line() +\n  labs(\n    x = 'Iterasi ke-',\n    y = 'Rata-rata pengunjung per jam'\n  )","hasil":"  prop_sd accept_rate post_mean    ess\n1     0.1      0.9493      4.92   22.9\n2     2.0      0.4320      5.17 1192.4\n3    15.0      0.0677      5.06  303.7\n[1] 5.1486\n 2.5%   50% 97.5% \n 3.65  5.11  6.83 \n[1] 0.14"},"07_gibbs":{"kode":"library(tidyverse)\n\n# Data ----\ndf_panen \u003c- tibble(\n  pupuk = c(20, 25, 30, 35, 40, 45, 50, 55),                  # kg per plot\n  hasil = c(41.2, 41.0, 47.1, 46.3, 53.4, 51.2, 58.0, 57.3)  # quintal per ha\n)\nsigma \u003c- 3  # noise sd, assumed known\n\n# Gibbs sampler for y = alpha + beta * x ----\ngibbs \u003c- function(y, x, sigma, n_iter, start) {\n  n \u003c- length(y)\n  draws \u003c- matrix(NA, n_iter, 2, dimnames = list(NULL, c('alpha', 'beta')))\n  beta \u003c- start\n\n  for (i in seq_len(n_iter)) {\n    # alpha given beta\n    alpha \u003c- rnorm(1, mean = mean(y - beta * x), sd = sigma / sqrt(n))\n    # beta given alpha\n    beta \u003c- rnorm(1, mean = sum(x * (y - alpha)) / sum(x^2), sd = sigma / sqrt(sum(x^2)))\n    draws[i, ] \u003c- c(alpha, beta)\n  }\n\n  as_tibble(draws)\n}\n\n# Raw x versus centred x ----\nset.seed(1)\nx_centred \u003c- df_panen$pupuk - mean(df_panen$pupuk)\ndf_raw \u003c- gibbs(y = df_panen$hasil, x = df_panen$pupuk, sigma = sigma, n_iter = 4000, start = 0)\ndf_centred \u003c- gibbs(y = df_panen$hasil, x = x_centred, sigma = sigma, n_iter = 4000, start = 0)\n\nbind_rows(raw = df_raw, centred = df_centred, .id = 'x_scale') |> \n  group_by(x_scale) |> \n  slice_tail(n = 3500) |> \n  summarise(\n    alpha = mean(alpha),\n    beta_mean = mean(beta),\n    beta_sd = sd(beta),\n    ess_beta = posterior::ess_mean(beta)\n  ) |> \n  as.data.frame() |> \n  print(digits = 3)\n\n# 95% credible interval for the fertiliser effect ----\nround(quantile(df_centred$beta, probs = c(0.025, 0.975)), 2)\n\n# Correlation between alpha and beta in the posterior ----\nround(c(raw = cor(df_raw)[1, 2], centred = cor(df_centred)[1, 2]), 3)\n\n# With a flat prior the posterior mean equals least squares ----\nm_ols \u003c- lm(\n  formula = hasil ~ pupuk,\n  data = df_panen\n)\nround(coef(m_ols), 3)","hasil":"  x_scale alpha beta_mean beta_sd ess_beta\n1 centred  49.4     0.517  0.0895   3557.5\n2     raw  29.6     0.529  0.0942     89.4\n 2.5% 97.5% \n 0.34  0.69 \n    raw centred \n -0.957  -0.009 \n(Intercept)       pupuk \n     30.054       0.517"},"08_hmc":{"kode":"library(tidyverse)\nlibrary(cmdstanr)\n\n# Data ----\ndf_dosis \u003c- tibble(\n  x = c(-0.86, -0.30, -0.05, 0.73),  # log dose\n  n = c(5, 5, 5, 5),                 # insects per dose\n  y = c(0, 1, 3, 5)                  # insects killed\n)\n\n# Log posterior and its gradient, q = c(alpha, beta) ----\nlog_post \u003c- function(q) {\n  eta \u003c- q[1] + q[2] * df_dosis$x\n  sum(df_dosis$y * eta - df_dosis$n * log1p(exp(eta))) - \n    q[1]^2 / (2 * 2^2) - q[2]^2 / (2 * 10^2)\n}\ngrad \u003c- function(q) {\n  resid \u003c- df_dosis$y - df_dosis$n * plogis(q[1] + q[2] * df_dosis$x)\n  c(sum(resid) - q[1] / 2^2, sum(resid * df_dosis$x) - q[2] / 10^2)\n}\n\n# Hamiltonian Monte Carlo ----\nhmc \u003c- function(n_iter, start, eps, n_leap) {\n  draws \u003c- matrix(NA, n_iter, 2, dimnames = list(NULL, c('alpha', 'beta')))\n  q \u003c- start\n  accepted \u003c- 0\n\n  for (i in seq_len(n_iter)) {\n    p0 \u003c- rnorm(2)  # random push\n    q_new \u003c- q\n    p \u003c- p0 + eps / 2 * grad(q_new)\n    for (l in seq_len(n_leap)) {\n      q_new \u003c- q_new + eps * p\n      p \u003c- p + if (l \u003c n_leap) eps * grad(q_new) else eps / 2 * grad(q_new)\n    }\n    log_ratio \u003c- log_post(q_new) - sum(p^2) / 2 - log_post(q) + sum(p0^2) / 2\n    if (is.finite(log_ratio) && log(runif(1)) \u003c log_ratio) {\n      q \u003c- q_new\n      accepted \u003c- accepted + 1\n    }\n    draws[i, ] \u003c- q\n  }\n\n  list(draws = as_tibble(draws), accept_rate = accepted / n_iter)\n}\n\nset.seed(1)\nm_hmc \u003c- hmc(n_iter = 4000, start = c(0, 5), eps = 0.6, n_leap = 12)\nround(m_hmc$accept_rate, 3)\n\nm_hmc$draws |> \n  slice_tail(n = 3500) |> \n  mutate(\n    ld50 = -alpha / beta  # log dose that kills half of the insects\n  ) |> \n  posterior::summarise_draws('mean', 'sd', 'ess_bulk')\n\n# The same model in Stan, which tunes eps and path length for you ----\nstan_code \u003c- '\ndata {\n  int\u003clower=0> K;\n  vector[K] x;\n  array[K] int n;\n  array[K] int y;\n}\nparameters {\n  real alpha;\n  real beta;\n}\nmodel {\n  alpha ~ normal(0, 2);\n  beta ~ normal(0, 10);\n  y ~ binomial_logit(n, alpha + beta * x);\n}\ngenerated quantities {\n  real ld50 = -alpha / beta;\n}\n'\n\nm_stan \u003c- cmdstan_model(write_stan_file(stan_code))\nfit \u003c- m_stan$sample(\n  data = c(list(K = nrow(df_dosis)), as.list(df_dosis)),\n  seed = 1,\n  chains = 4,\n  refresh = 0,\n  show_messages = FALSE\n)\nfit$summary(c('alpha', 'beta', 'ld50'), 'mean', 'sd', 'rhat', 'ess_bulk')","hasil":"[1] 0.946\n# A tibble: 3 × 4\n  variable    mean    sd ess_bulk\n  \u003cchr>      \u003cdbl> \u003cdbl>    \u003cdbl>\n1 alpha     0.777  0.814    3498.\n2 beta      8.47   3.75     5347.\n3 ld50     -0.0842 0.110    2408.\n# A tibble: 3 × 5\n  variable    mean    sd  rhat ess_bulk\n  \u003cchr>      \u003cdbl> \u003cdbl> \u003cdbl>    \u003cdbl>\n1 alpha     0.779  0.825 1.000    1325.\n2 beta      8.41   3.78  1.00     1206.\n3 ld50     -0.0855 0.106 1.000    2006."},"09_diagnostik":{"kode":"library(tidyverse)\nlibrary(posterior)\n\ny \u003c- c(43, 57)  # two scales disagree (kg)\n\n# Each scale is accurate (sd 1) or, with probability 0.2%, broken (sd 15) ----\nlog_post \u003c- function(theta) {\n  sum(log(0.998 * dnorm(y, mean = theta, sd = 1) + 0.002 * dnorm(y, mean = theta, sd = 15))) +\n    dnorm(theta, mean = 50, sd = 10, log = TRUE)\n}\n\nrun_chain \u003c- function(start, n_iter, prop_sd) {\n  draws \u003c- numeric(n_iter)\n  current \u003c- start\n  for (i in seq_len(n_iter)) {\n    proposal \u003c- rnorm(1, mean = current, sd = prop_sd)\n    if (log(runif(1)) \u003c log_post(proposal) - log_post(current)) current \u003c- proposal\n    draws[i] \u003c- current\n  }\n  draws\n}\n\n# Four chains, half of each run discarded as warm-up ----\ndiagnose \u003c- function(starts, prop_sd, n_iter = 4000) {\n  draws \u003c- map(starts, \\(s) run_chain(start = s, n_iter = n_iter, prop_sd = prop_sd)) |> \n    do.call(what = cbind)\n  draws \u003c- draws[-seq_len(n_iter / 2), ]\n  tibble(\n    prop_sd = prop_sd,\n    post_mean = mean(draws),\n    p_above_50 = mean(draws > 50),\n    rhat = rhat(draws),\n    ess_bulk = ess_bulk(draws)\n  )\n}\n\nset.seed(1)\nbind_rows(\n  `spread, small step` = diagnose(starts = c(41, 47, 53, 59), prop_sd = 0.6),\n  `same start, small step` = diagnose(starts = c(57, 57, 57, 57), prop_sd = 0.6),\n  `spread, large step` = diagnose(starts = c(41, 47, 53, 59), prop_sd = 14),\n  .id = 'setting'\n) |> \n  as.data.frame() |> \n  print(digits = 3)","hasil":"                 setting prop_sd post_mean p_above_50 rhat ess_bulk\n1     spread, small step     0.6      50.1      0.500 1.75     6.15\n2 same start, small step     0.6      56.9      1.000 1.01   471.93\n3     spread, large step    14.0      50.8      0.558 1.01   647.78"},"10_hierarkis":{"kode":"library(tidyverse)\nlibrary(cmdstanr)\n\n# Data (fictional) ----\ndf_kec \u003c- tibble(\n  kecamatan = c('Sukamaju', 'Mekarsari', 'Harapan', 'Tanjung', 'Cempaka',\n                'Rawa Indah', 'Bukit Raya', 'Muara', 'Lestari', 'Padang Luas'),\n  n = c(12, 15, 20, 25, 40, 60, 80, 120, 150, 200),                       # sample size\n  y = c(33.3, 6.7, 25.0, 8.0, 20.0, 11.7, 17.5, 13.3, 18.7, 10.5),       # direct estimate, %\n  se = c(10.2, 9.1, 7.9, 7.1, 5.6, 4.6, 4.0, 3.2, 2.9, 2.5)              # smoothed standard error\n)\n\n# Posterior of theta for one fixed tau ----\nshrink \u003c- function(tau, y, se) {\n  w \u003c- 1 / (se^2 + tau^2)\n  mu \u003c- sum(w * y) / sum(w)\n  gamma \u003c- tau^2 / (tau^2 + se^2)  # weight given to the direct estimate\n  tibble(\n    theta = gamma * y + (1 - gamma) * mu,\n    var = gamma * se^2 + (1 - gamma)^2 / sum(w)\n  )\n}\n\n# Average over tau on a grid, prior tau ~ half-normal(0, 10) ----\nlog_post_tau \u003c- function(tau, y, se) {\n  w \u003c- 1 / (se^2 + tau^2)\n  mu \u003c- sum(w * y) / sum(w)\n  dnorm(tau, 0, 10, log = TRUE) - 0.5 * log(sum(w)) +\n    sum(dnorm(y, mean = mu, sd = sqrt(se^2 + tau^2), log = TRUE))\n}\n\ndf_tau \u003c- tibble(tau = seq(0.025, 40, by = 0.05)) |> \n  mutate(\n    lp = map_dbl(tau, \\(t) log_post_tau(t, df_kec$y, df_kec$se)),\n    prob = exp(lp - max(lp)),\n    prob = prob / sum(prob)\n  )\n\ndf_hb \u003c- df_tau |> \n  mutate(\n    fit = map(tau, \\(t) shrink(t, df_kec$y, df_kec$se) |> mutate(id = row_number()))\n  ) |> \n  unnest(fit) |> \n  group_by(id) |> \n  summarise(\n    hb = sum(prob * theta),\n    hb_sd = sqrt(sum(prob * (var + theta^2)) - hb^2)\n  )\n\ndf_kec |> \n  bind_cols(select(df_hb, hb, hb_sd)) |> \n  as.data.frame() |> \n  print(digits = 3)\n\nround(sum(df_tau$tau * df_tau$prob), 2)  # posterior mean of tau\n\n# The same model in Stan (non-centred parameterisation) ----\nstan_code \u003c- '\ndata {\n  int\u003clower=1> J;\n  vector[J] y;\n  vector\u003clower=0>[J] se;\n}\nparameters {\n  real mu;\n  real\u003clower=0> tau;\n  vector[J] z;\n}\ntransformed parameters {\n  vector[J] theta = mu + tau * z;\n}\nmodel {\n  tau ~ normal(0, 10);\n  z ~ std_normal();\n  y ~ normal(theta, se);\n}\n'\n\nm_stan \u003c- cmdstan_model(write_stan_file(stan_code))\nfit \u003c- m_stan$sample(\n  data = list(J = nrow(df_kec), y = df_kec$y, se = df_kec$se),\n  seed = 1,\n  chains = 4,\n  adapt_delta = 0.95,\n  refresh = 0,\n  show_messages = FALSE\n)\nfit$summary(c('mu', 'tau', 'theta'), 'mean', 'sd', 'rhat', 'ess_bulk')","hasil":"     kecamatan   n    y   se   hb hb_sd\n1     Sukamaju  12 33.3 10.2 17.3  4.56\n2    Mekarsari  15  6.7  9.1 13.9  3.86\n3      Harapan  20 25.0  7.9 16.8  4.01\n4      Tanjung  25  8.0  7.1 13.7  3.61\n5      Cempaka  40 20.0  5.6 16.4  3.38\n6   Rawa Indah  60 11.7  4.6 13.9  2.94\n7   Bukit Raya  80 17.5  4.0 15.9  2.78\n8        Muara 120 13.3  3.2 14.2  2.37\n9      Lestari 150 18.7  2.9 16.8  2.49\n10 Padang Luas 200 10.5  2.5 12.6  2.31\n[1] 3.4\n# A tibble: 12 × 5\n   variable   mean    sd  rhat ess_bulk\n   \u003cchr>     \u003cdbl> \u003cdbl> \u003cdbl>    \u003cdbl>\n 1 mu        15.2   1.99  1.00    2026.\n 2 tau        3.45  2.40  1.00    1279.\n 3 theta[1]  17.3   4.71  1.00    2523.\n 4 theta[2]  14.0   3.88  1.00    3804.\n 5 theta[3]  16.8   4.12  1.00    3275.\n 6 theta[4]  13.6   3.67  1.00    3952.\n 7 theta[5]  16.4   3.43  1.00    4065.\n 8 theta[6]  13.9   2.93  1.00    4616.\n 9 theta[7]  16.0   2.82  1.00    4415.\n10 theta[8]  14.2   2.36  1.00    5028.\n11 theta[9]  16.7   2.46  1.00    3133.\n12 theta[10] 12.6   2.33  1.00    3093."}}</script>
@@ -1529,7 +1576,24 @@ function buka() {
 addEventListener('hashchange', buka);
 let lebar = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== lebar) { lebar = innerWidth; redraw(); } });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => redraw());
+
+// Theme button: the icon and the label say what a press switches to
+const tombolTema = document.querySelectorAll('.tema');
+const IKON = {
+  gelap: '<path d="M20 14A8.3 8.3 0 1 1 10 4a7.6 7.6 0 0 0 10 10z"/>',
+  terang: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+};
+function gambarTema() {
+  const ke = akar.dataset.theme === 'dark' ? 'terang' : 'gelap';
+  for (const b of tombolTema) {
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IKON[ke]}</svg>`;
+    b.title = `Ganti ke tema ${ke}`; b.setAttribute('aria-label', b.title);
+  }
+  redraw(); // the heat map is an image, so CSS cannot recolour it
+}
+for (const b of tombolTema) b.onclick = () => { gantiTema(); gambarTema(); };
+gelap.addEventListener('change', gambarTema);
+gambarTema();
 buka();
 
 }</script>

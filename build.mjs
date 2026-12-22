@@ -8,6 +8,7 @@ for (const f of readdirSync(new URL('R/', import.meta.url)).filter(f => f.endsWi
   r[name] = { kode: read(`R/${f}`).trimEnd(), hasil: read(`R/output/${name}.txt`).trimEnd() };
 }
 const parts = {
+  '/*TEMA*/': read('src/theme.js').trimEnd(),
   '/*CSS*/': read('src/style.css'),
   '/*R*/': JSON.stringify(r).replace(/</g, '\\u003c'),
   '/*JS*/': '{\n' + ['math', 'chart', 'history', 'modules', 'app'].map(n => read(`src/${n}.js`)).join('\n') + '\n}',

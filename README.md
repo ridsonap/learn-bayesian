@@ -21,6 +21,8 @@ Web interaktif berbahasa Indonesia untuk belajar statistik Bayesian. Geser angka
 
 Tiap modul memuat cerita kasus, ide dan rumus, sejarah singkat metodenya, lab dengan slider, akibat mengubah nilai, pseudocode, kode R beserta keluarannya, penyelesaian, dan satu soal. Halaman [Memilih algoritma](https://ridsonap.github.io/learn-bayesian/#pilih) merangkum kapan memakai yang mana, istilah, dan semua rujukan.
 
+Tampilannya mengikuti tema terang atau gelap di perangkat. Tombol bulan atau matahari di sebelah judul (di HP, di sebelah menu modul) menggantinya, dan pilihan itu diingat di browser.
+
 ## Menjalankan di komputer sendiri
 
 Unduh repo ini, lalu buka `index.html` di browser. Tidak perlu server atau internet.
@@ -43,6 +45,9 @@ node build.mjs
 
 # cocokkan hitungan JavaScript dengan R (memerlukan posterior dan jsonlite)
 Rscript tests/check.R
+
+# uji pilihan tema
+node tests/theme.mjs
 ```
 
 | Berkas | Isi |
@@ -51,6 +56,7 @@ Rscript tests/check.R
 | `src/modules.js` | Teks, slider, dan grafik tiap modul |
 | `src/history.js` | Sejarah singkat dan daftar rujukan |
 | `src/chart.js`, `src/app.js`, `src/style.css` | Penggambar grafik, navigasi, dan tampilan |
+| `src/theme.js` | Pilihan tema terang dan gelap |
 
 ## Tentang datanya
 
