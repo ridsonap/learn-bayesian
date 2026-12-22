@@ -171,6 +171,7 @@ pre .c { color: var(--muted); } pre .s { color: light-dark(#0b6b3a, #7fd6a2); } 
 .path a:hover b { text-decoration: underline; }
 .path b { font-weight: 600; font-size: 18px; } .path span { display: block; color: var(--muted); font-size: 16px; line-height: 1.4; }
 .path h3 { font-size: 20px; }
+.hak { margin-top: 44px; max-width: 76ch; font-size: 15px; line-height: 1.5; color: var(--muted); }
 dl { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px 24px; margin: 0; }
 dt { font-weight: 600; } dd { margin: 0; max-width: 66ch; }
 .refs { padding-left: 1.2em; font-size: 16px; } .refs li + li { margin-top: 8px; }
@@ -1487,7 +1488,8 @@ function halamanMulai() {
     ${chartShell({ judul: 'Keyakinan sebelum dan sesudah pelanggan terakhir' }, false)}</div></div>
   <section class="wrap"><h2>Warna selalu berarti sama</h2><div class="keys"><div style="--c:var(--prior)"><b>Prior</b>Keyakinan sebelum melihat data.</div><div style="--c:var(--data)"><b>Data dan likelihood</b>Apa yang diamati, dan seberapa cocok dengan tiap kemungkinan.</div><div style="--c:var(--post)"><b>Posterior</b>Keyakinan setelah melihat data, dihitung tepat menurut modelnya.</div><div style="--c:var(--algo)"><b>Hasil algoritma</b>Hitungan komputer yang mendekati posterior.</div></div></section>
   <section class="wrap"><h2>Sepuluh modul, dari dasar ke pemodelan</h2><p class="text" style="margin-bottom:26px">Tiap modul berisi cerita kasus, sejarah singkat metodenya, lab interaktif, pseudocode, kode R yang sudah dijalankan, dan penyelesaiannya. Urutannya disarankan, tetapi Anda bebas melompat.</p>
-    <div class="path">${grups.map(g => `<div><h3>${g}</h3><ul>${MODUL.filter(m => m.grup === g).map(m => `<li><a href="#${m.id}"><b>${m.nama}</b><span>${m.tanya}</span></a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
+    <div class="path">${grups.map(g => `<div><h3>${g}</h3><ul>${MODUL.filter(m => m.grup === g).map(m => `<li><a href="#${m.id}"><b>${m.nama}</b><span>${m.tanya}</span></a></li>`).join('')}</ul></div>`).join('')}</div>
+    <p class="hak">Teks dan grafik di situs ini berlisensi <a href="https://creativecommons.org/licenses/by/4.0/deed.id" target="_blank" rel="noopener">CC BY 4.0</a>, sedangkan kodenya berlisensi <a href="https://github.com/ridsonap/learn-bayesian/blob/main/LICENSE-CODE" target="_blank" rel="noopener">MIT</a>. Silakan dipakai ulang dengan menyebut Ridson Al Farizal P dan menautkan <a href="https://github.com/ridsonap/learn-bayesian" target="_blank" rel="noopener">sumbernya</a>.</p></section>`;
   const $ = q => app.querySelector(q);
   const g = { judul: 'Keyakinan sebelum dan sesudah pelanggan terakhir', baca: '<b>Sumbu X</b>: proporsi pelanggan puas yang mungkin. <b>Sumbu Y</b>: kepadatan peluang, makin tinggi makin dipercaya. Posterior hari ini menjadi prior untuk data berikutnya.',
     spec: () => {

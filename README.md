@@ -55,3 +55,10 @@ Rscript tests/check.R
 ## Tentang datanya
 
 Semua data kasus dibuat untuk contoh, kecuali angka uji di modul Hamiltonian Monte Carlo, yang berasal dari Racine dkk. (1986) dengan cerita yang disesuaikan.
+
+## Lisensi
+
+- **Kode** (skrip R, JavaScript, CSS, build, dan tes): [MIT](LICENSE-CODE).
+- **Teks dan grafik** (cerita kasus, penjelasan, sejarah, soal, dan README ini), termasuk teks yang tertulis di dalam `src/` dan `index.html`: [CC BY 4.0](LICENSE-CONTENT).
+
+Contoh atribusi: “Belajar Bayesian” oleh Ridson Al Farizal P, https://ridsonap.github.io/learn-bayesian/, berlisensi CC BY 4.0. Sebutkan juga jika ada yang Anda ubah.

@@ -164,6 +164,7 @@ pre .c { color: var(--muted); } pre .s { color: light-dark(#0b6b3a, #7fd6a2); } 
 .path a:hover b { text-decoration: underline; }
 .path b { font-weight: 600; font-size: 18px; } .path span { display: block; color: var(--muted); font-size: 16px; line-height: 1.4; }
 .path h3 { font-size: 20px; }
+.hak { margin-top: 44px; max-width: 76ch; font-size: 15px; line-height: 1.5; color: var(--muted); }
 dl { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px 24px; margin: 0; }
 dt { font-weight: 600; } dd { margin: 0; max-width: 66ch; }
 .refs { padding-left: 1.2em; font-size: 16px; } .refs li + li { margin-top: 8px; }
