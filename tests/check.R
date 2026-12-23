@@ -13,6 +13,9 @@ integral <- function(f, lo, hi) integrate(f, lo, hi, rel.tol = 1e-10, subdivisio
 check('bayes', js$bayes, c(.018 / (.018 + .08 * .98), .002 / (.002 + .92 * .98)), 1e-12)
 check('bayes, prior of zero', js$bayes_zero, c(0, 0), 0)
 check('beta', js$beta, c(dbeta(.3, 11, 19), pbeta(.3, 11, 19), qbeta(c(.025, .975), 11, 19), pbeta(.02, .5, 30), pbeta(.9, 200, 14)), 1e-8)
+beats <- \(a, b, c, d) integral(\(x) dbeta(x, a, b) * pbeta(x, c, d), 0, 1)
+check('two villages, exact', js$beats, c(beats(11, 19, 14, 36), beats(11, 19, 22, 28)), 1e-7)
+check('beta draws', js$beta_draws, c(11 / 30, sqrt(11 * 19 / (30^2 * 31)), pbeta(.3, 11, 19, lower.tail = FALSE)), .006)
 check('normal', js$norm, c(pnorm(c(1.3, -2.4)), qnorm(c(.001, .37, .99))), 2e-7)
 grid <- unlist(lapply(c(5, 11, 21, 101, 10001), \(g) {
   x <- seq(0, 1, length.out = g)

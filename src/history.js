@@ -1,5 +1,5 @@
 /* Sources, and a short history of each method. Each claim was checked against the source linked beside it. */
-// key: [citation starting with "Authors (year)", DOI or arXiv id]
+// key: [citation starting with "Authors (year)", DOI, arXiv id or web address]
 const REF = {
   bda3: ['Gelman, Carlin, Stern, Dunson, Vehtari & Rubin (2013). <i>Bayesian Data Analysis</i>, edisi 3. CRC Press.'],
   mcelreath: ['McElreath (2020). <i>Statistical Rethinking</i>, edisi 2. CRC Press. Titik mulai yang ramah untuk pengguna R.'],
@@ -8,6 +8,10 @@ const REF = {
   fienberg: ['Fienberg (2006). When did Bayesian inference become “Bayesian”?', '10.1214/06-BA101'],
   raiffa: ['Raiffa & Schlaifer (1961). <i>Applied Statistical Decision Theory</i>. Harvard University.'],
   naylor: ['Naylor & Smith (1982). Applications of a method for the efficient computation of posterior distributions.', '10.2307/2347995'],
+  eckhardt: ['Eckhardt (1987). Stan Ulam, John von Neumann, and the Monte Carlo method. <i>Los Alamos Science</i> 15, 131–137.', 'https://sgp.fas.org/othergov/doe/lanl/pubs/00326867.pdf'],
+  metropolis87: ['Metropolis (1987). The beginning of the Monte Carlo method. <i>Los Alamos Science</i> 15, 125–130.', 'https://sgp.fas.org/othergov/doe/lanl/pubs/00326866.pdf'],
+  ulam: ['Metropolis & Ulam (1949). The Monte Carlo method.', '10.1080/01621459.1949.10483310'],
+  smith: ['Smith & Gelfand (1992). Bayesian statistics without tears: a sampling–resampling perspective.', '10.1080/00031305.1992.10475856'],
   kahn: ['Kahn & Marshall (1953). Methods of reducing sample size in Monte Carlo computations.', '10.1287/opre.1.5.263'],
   barton: ['Barton, Nakayama & Schruben (2017). History of improving statistical efficiency.', '10.1109/WSC.2017.8247788'],
   kloek: ['Kloek & van Dijk (1978). Bayesian estimates of equation system parameters: an application of integration by Monte Carlo.', '10.2307/1913641'],
@@ -61,6 +65,15 @@ const SEJARAH = {
     lini: [
       ['1982', 'J. C. Naylor & A. F. M. Smith', 'Memakai kuadratur Gauss supaya posterior bisa dihitung secara efisien untuk beragam masalah. Contoh mereka menunjukkan bahwa hasilnya bisa jauh berbeda dari pendekatan normal baku.', ['naylor']],
       ['1990', 'Alan Gelfand & A. F. M. Smith', 'Smith yang sama kemudian ikut menulis makalah yang membawa statistikawan ke metode sampling. Cara itu tetap jalan ketika parameternya terlalu banyak untuk grid.', ['gelfand', 'robert']],
+    ],
+  },
+  sampel: {
+    mengapa: 'Banyak peluang sulit dihitung dengan rumus, padahal kejadiannya mudah ditiru. Monte Carlo mengganti rumus dengan percobaan: ulangi berkali-kali, lalu hitung berapa kali kejadian itu muncul.',
+    lini: [
+      ['Awal 1930-an', 'Enrico Fermi', 'Menurut muridnya, Emilio Segrè, Fermi sudah memakai cara ini di Roma untuk soal neutron, dengan mesin hitung kecil. Ia tidak pernah menerbitkannya.', ['metropolis87']],
+      ['1946', 'Stanislaw Ulam', 'Selagi memulihkan diri dari sakit, ia bermain solitaire dan ingin tahu peluang menangnya. Setelah lama mencoba dengan kombinatorika, ia terpikir cara yang lebih praktis: mainkan seratus kali, lalu hitung berapa kali menang. Gagasan itu ia bawa ke John von Neumann.', ['eckhardt']],
+      ['1947–1949', 'Nicholas Metropolis', 'Mengusulkan nama Monte Carlo. Ulam punya paman yang suka meminjam uang dari kerabat karena “harus pergi ke Monte Carlo”, kawasan kasino di Monako. Makalahnya bersama Ulam, dengan nama itu, terbit pada 1949.', ['metropolis87', 'ulam']],
+      ['1992', 'A. F. M. Smith & Alan Gelfand', 'Mengingatkan bahwa distribusi dan sampel saling mewakili: distribusi menghasilkan sampel, dan dari sampel distribusinya bisa disusun kembali secara kira-kira. Dengan sudut pandang ini, Bayes bisa dipahami hampir tanpa kalkulus.', ['smith']],
     ],
   },
   importance: {

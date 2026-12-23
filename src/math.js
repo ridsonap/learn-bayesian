@@ -60,6 +60,18 @@ function betaInv(p, a, b) {
   return (lo + hi) / 2;
 }
 
+// Draws from Beta(a, b) with a, b >= 1, as a ratio of gammas (Marsaglia & Tsang 2000)
+function betaDraws(n, a, b, R) {
+  const gamma = k => {
+    const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+    for (;;) {
+      const x = R.n(), v = (1 + c * x) ** 3;
+      if (v > 0 && Math.log(R.u()) < x * x / 2 + d - d * v + d * Math.log(v)) return d * v;
+    }
+  };
+  return Array.from({ length: n }, () => { const g = gamma(a); return g / (g + gamma(b)); });
+}
+
 const normPdf = (x, m = 0, s = 1) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
 
 function normCdf(x, m = 0, s = 1) {
@@ -90,6 +102,9 @@ function gridDensity(logf, lo, hi, n = 2001) {
   const quantile = p => { let c = 0; for (let i = 0; i < n; i++) { c += w[i] * h / z; if (c >= p) return x[i]; } return hi; };
   return { x, y, points: x.map((v, i) => [v, y[i]]), expect, quantile, mean: expect(v => v) };
 }
+
+// P(X > Y) for independent X ~ Beta(a, b) and Y ~ Beta(c, d), all above 1
+const betaBeats = (a, b, c, d) => gridDensity(x => Math.log(betaPdf(x, a, b)), 0, 1).expect(x => betaCdf(x, c, d));
 
 function histogram(v, lo, hi, bins) {
   const h = (hi - lo) / bins, k = new Array(bins).fill(0);

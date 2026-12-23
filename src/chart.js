@@ -22,7 +22,7 @@ const MARK = {
     const area = l.fill ? `<path d="${d}L${num(X(l.p.at(-1)[0]))} ${num(Y(0))}L${num(X(l.p[0][0]))} ${num(Y(0))}Z" style="fill:var(--c);opacity:${l.fill}"/>` : '';
     return area + (l.areaOnly ? '' : `<path d="${d}" style="fill:none;stroke:var(--c);stroke-width:${l.sw || 2};stroke-linejoin:round;stroke-linecap:round;opacity:${l.o || 1};${l.dash ? 'stroke-dasharray:6 5' : ''}"/>`);
   },
-  bars: (l, X, Y) => l.b.filter(b => b[2] > 0).map(b => `<rect x="${num(X(b[0]) + 0.75)}" y="${num(Y(b[2]))}" width="${num(Math.max(0.5, X(b[1]) - X(b[0]) - 1.5))}" height="${num(Math.max(0, Y(0) - Y(b[2])))}" style="fill:var(--c);opacity:.3"/>`).join(''),
+  bars: (l, X, Y) => l.b.filter(b => b[2] > 0).map(b => `<rect x="${num(X(b[0]) + 0.75)}" y="${num(Y(b[2]))}" width="${num(Math.max(0.5, X(b[1]) - X(b[0]) - 1.5))}" height="${num(Math.max(0, Y(0) - Y(b[2])))}" style="fill:var(--c);opacity:${l.o || .3}"/>`).join(''),
   stems: (l, X, Y) => `<path d="${l.p.map(p => `M${num(X(p[0]))} ${num(Y(0))}V${num(Y(p[1]))}`).join('')}" style="stroke:var(--c);stroke-width:1.5;opacity:.45"/>` + (l.p.length <= 80 ? MARK.dots({ ...l, r: 4 }, X, Y) : ''),
   dots: (l, X, Y) => { const d = l.p.map(p => `M${num(X(p[0]))} ${num(Y(p[1]))}h0`).join(''), r = 2 * (l.r || 4); return (l.ring === false ? '' : `<path d="${d}" style="stroke:var(--bg);stroke-width:${r + 4};stroke-linecap:round"/>`) + `<path d="${d}" style="stroke:var(--c);stroke-width:${r};stroke-linecap:round;opacity:${l.o || 1}"/>`; },
   cross: (l, X, Y) => l.p.map(p => { const x = X(p[0]), y = Y(p[1]); return `<path d="M${num(x - 6)} ${num(y - 6)}l12 12m0 -12l-12 12" style="stroke:var(--c);stroke-width:3;stroke-linecap:round"/>`; }).join(''),
@@ -100,8 +100,8 @@ function hover(box, px, py) {
 
 const KEY = {
   line: l => `<svg width="22" height="10"><path d="M1 5H21" style="stroke:var(--${l.c || 'algo'});stroke-width:${l.dash ? 2 : 3};${l.dash ? 'stroke-dasharray:5 4' : ''}"/></svg>`,
-  bars: l => `<svg width="14" height="12"><rect width="14" height="12" style="fill:var(--${l.c || 'algo'});opacity:.35"/></svg>`,
-  dots: l => `<svg width="12" height="12"><circle cx="6" cy="6" r="5" style="fill:var(--${l.c || 'algo'})"/></svg>`,
+  bars: l => `<svg width="14" height="12"><rect width="14" height="12" style="fill:var(--${l.c || 'algo'});opacity:${l.o || .35}"/></svg>`,
+  dots: l => `<svg width="12" height="12"><circle cx="6" cy="6" r="5" style="fill:var(--${l.c || 'algo'});opacity:${l.o || 1}"/></svg>`,
   cross: l => `<svg width="12" height="12"><path d="M2 2l8 8m0-8l-8 8" style="stroke:var(--${l.c || 'algo'});stroke-width:2.5"/></svg>`,
 };
 KEY.v = KEY.h = l => KEY.line({ ...l, dash: 1 }); KEY.segs = KEY.line; KEY.stems = KEY.dots; KEY.image = l => KEY.bars(l);
@@ -126,7 +126,7 @@ const chartShell = (g, full) => `<figure class="chart${full ? ' full' : ''}"><h3
 
 function renderChart(fig, g, S, R) {
   const body = fig.querySelector('.body');
-  fig.querySelector('.read').innerHTML = typeof g.baca === 'function' ? g.baca(S, R) : g.baca;
+  isi(fig.querySelector('.read'), typeof g.baca === 'function' ? g.baca(S, R) : g.baca);
   if (g.html) { body.innerHTML = g.html(S, R); fig.querySelector('.legend').innerHTML = g.legend || ''; return; }
   const specs = [g.spec(S, R)].flat();
   if (body.childElementCount !== specs.length) {

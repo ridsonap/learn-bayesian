@@ -1,4 +1,4 @@
-/* Content of the ten modules. Every number in the text is computed, never typed twice. */
+/* Content of the eleven modules. Every number in the text is computed, never typed twice. */
 const w = (c, t) => `<span class="w" style="--c:var(--${c})">${t}</span>`;
 const PRIOR = w('prior', 'prior'), LIK = w('data', 'likelihood'), POST = w('post', 'posterior');
 const K = KASUS;
@@ -6,6 +6,23 @@ const line = (f, lo, hi, n = 241) => seq(lo, hi, n).map(x => [x, f(x)]);
 const logSlider = d => ({ log: true, step: 0.01, fmt: v => fmt(v, d) });
 const nilaiEss = e => (Number.isFinite(e) ? fmt(e, e < 20 ? 1 : 0) : '–');
 const chainMean = v => (v.length ? mean(v) : NaN);
+
+// Guess first: `ukur` lists what can be read off the lab as [name, value, format, "is this about the same?"].
+// In `efek`, the first entry of `lihat` is what the reader guesses. The right answer is worked out here, not typed.
+const awal = m => Object.fromEntries(m.kontrol.map(c => [c.k, c.val]));
+const dekat = d => (a, b) => Math.abs(b - a) <= d, sekitar = r => (a, b) => Math.abs(b / a - 1) <= r;
+const besar = t => t.replace(/^[a-z]/, c => c.toUpperCase()); // a capital τ would read as a T
+function tebakan(m, e, R0 = m.hitung(awal(m))) {
+  const S0 = awal(m), S = { ...S0, ...e.set }, R = m.hitung(S), [nama, nilai, tampil, sama] = m.ukur[e.lihat[0]], a = nilai(R0, S0), b = nilai(R, S);
+  return {
+    q: e.soal ? e.soal.q(R0) : `${besar(nama)} sekarang ${tampil(a)}. Setelah diubah, nilainya akan:`,
+    opsi: e.soal ? e.soal.opsi : ['Naik', 'Turun', 'Hampir tetap'],
+    benar: e.soal ? e.soal.benar(R, R0) : sama(a, b) ? 2 : b > a ? 0 : 1,
+    hasil: e.lihat.map(k => { const [n, f, t] = m.ukur[k]; return `${besar(n)}: ${t(f(R0, S0))} → <b>${t(f(R, S))}</b>`; }).join('<br>'),
+    kenapa: typeof e.kenapa === 'function' ? e.kenapa(R) : e.kenapa,
+  };
+}
+const lewat80 = G => gridPosterior(G, 6, 9, t => (t < .5 ? 0 : 1)).above(.8); // bus case, asked again in its questions
 
 // Exact answers used as the reference line for the samplers
 const EX = {
@@ -58,7 +75,6 @@ const MODUL = [
   kata: (S, R) => R.pos
     ? `Dari 1.000 warga, ${R.tp} orang sakit dan ${R.fp} orang sehat sama-sama mendapat hasil positif. ${R.fp > R.tp ? 'Yang positif kebanyakan justru sehat, karena jumlah orang sehat jauh lebih besar.' : 'Yang positif kebanyakan memang sakit.'}`
     : `Dari 1.000 warga, ${R.tn} orang sehat dan ${R.fn} orang sakit mendapat hasil negatif. Hasil negatif ${R.post < 0.01 ? 'hampir menyingkirkan penyakit ini.' : 'menurunkan kemungkinan sakit, tetapi belum menyingkirkannya.'}`,
-  kunci: R => `posterior ${pct(R.post)}`,
   grafik: [
     { judul: 'Seribu warga, dikelompokkan menurut kondisi dan hasil tes', full: true, baca: S => 'Satu kotak mewakili satu orang; grafik ini tidak memakai sumbu. ' + (S.hasil === 'pos' ? 'Posterior setelah hasil positif = kotak “sakit, positif” dibagi semua kotak positif, baik yang sakit maupun yang sehat.' : 'Posterior setelah hasil negatif = kotak “sakit, negatif” dibagi semua kotak negatif, baik yang sakit maupun yang sehat.'),
       legend: `<span><svg width="12" height="12"><rect width="12" height="12" style="fill:var(--post)"/></svg>Sakit, positif</span><span><svg width="12" height="12"><rect x="1" y="1" width="10" height="10" style="fill:none;stroke:var(--post);stroke-width:2"/></svg>Sakit, negatif</span><span><svg width="12" height="12"><rect width="12" height="12" style="fill:var(--algo)"/></svg>Sehat, positif (keliru)</span><span><svg width="12" height="12"><rect width="12" height="12" style="fill:var(--grid)"/></svg>Sehat, negatif</span>`,
@@ -71,11 +87,12 @@ const MODUL = [
       spec: (S, R) => ({ x: { min: 0, max: 0.5, lab: 'Prior: peluang sakit sebelum tes', ticks: [0, .1, .2, .3, .4, .5].map(v => ({ v, label: pct(v, 0) })) }, y: { max: 1, lab: 'Posterior: peluang sakit', ticks: [0, .25, .5, .75, 1].map(v => ({ v, label: pct(v, 0) })) }, tip: x => [['Prior', pct(x)], ['Posterior', pct(bayesTest(x, S.sens, S.spec, R.pos))]],
         layers: [{ t: 'line', dash: 1, name: 'Tes tanpa informasi', p: [[0, 0], [0.5, 0.5]] }, { t: 'line', c: 'post', sw: 3, name: `Posterior setelah hasil ${R.pos ? 'positif' : 'negatif'}`, p: line(x => bayesTest(x, S.sens, S.spec, R.pos), 0, 0.5) }, { t: 'dots', c: 'post', r: 6, p: [[S.prev, R.post]], label: pct(R.post), at: [S.prev + .004, R.pos ? R.post - .06 : S.prev + .06], right: S.prev < .25 }] }) },
   ],
+  ukur: { post: ['peluang sakit setelah tes', R => R.post, v => pct(v), dekat(.03)] },
   efek: [
-    { ubah: 'Prevalensi naik ke 20%', set: { prev: 0.2 }, kenapa: 'Tesnya sama, tetapi orang sehat yang bisa keliru positif lebih sedikit. Karena itu tes lebih dapat dipercaya pada kelompok berisiko tinggi.' },
-    { ubah: 'Spesifisitas naik ke 99%', set: { spec: 0.99 }, kenapa: 'Positif palsu turun tajam. Untuk penyakit langka, spesifisitas paling menentukan arti hasil positif.' },
-    { ubah: 'Sensitivitas naik ke 99%', set: { sens: 0.99 }, kenapa: 'Hampir tidak berpengaruh pada hasil positif, karena jumlah positif palsu tetap. Sensitivitas lebih penting untuk hasil negatif.' },
-    { ubah: 'Hasil tes negatif', set: { hasil: 'neg' }, kenapa: 'Orang sakit jarang mendapat hasil negatif, dan sejak awal penyakitnya memang langka.' },
+    { ubah: 'Prevalensi naik ke 20%', set: { prev: 0.2 }, lihat: ['post'], kenapa: 'Tesnya sama, tetapi orang sehat yang bisa keliru positif lebih sedikit. Karena itu tes lebih dapat dipercaya pada kelompok berisiko tinggi.' },
+    { ubah: 'Spesifisitas naik ke 99%', set: { spec: 0.99 }, lihat: ['post'], kenapa: 'Positif palsu turun tajam. Untuk penyakit langka, spesifisitas paling menentukan arti hasil positif.' },
+    { ubah: 'Sensitivitas naik ke 99%', set: { sens: 0.99 }, lihat: ['post'], kenapa: 'Jumlah positif palsu tetap, padahal merekalah sebagian besar yang positif. Sensitivitas lebih berpengaruh pada arti hasil negatif.' },
+    { ubah: 'Hasil tes negatif', set: { hasil: 'neg' }, lihat: ['post'], kenapa: 'Orang sakit jarang mendapat hasil negatif, dan sejak awal penyakitnya memang langka.' },
   ],
   pseudo: `prior        ← {prev}
 P(+ | sakit) ← {sens}
@@ -91,13 +108,26 @@ jika ada tes berikutnya:
     return { langkah: ['Bayangkan 10.000 warga. Yang sakit 2%, yaitu 200 orang, dan yang sehat 9.800 orang.', 'Dari 200 orang sakit, 90% positif: 180 orang. Dari 9.800 orang sehat, 8% positif: 784 orang.', `Jadi ada 964 orang positif, dan yang benar-benar sakit 180 orang: 180 ÷ 964 = <b>${pct(p1)}</b>.`, `Lakukan tes kedua dengan posterior tadi sebagai prior baru. Jika positif lagi, peluangnya menjadi <b>${pct(p2)}</b>. Hitungan ini menganggap kekeliruan kedua tes saling bebas; bila penyebab kelirunya sama, kenaikannya lebih kecil.`],
       jawab: `Bu Ratna belum pasti sakit. Peluangnya ${pct(p1)}, bukan 90%, sehingga tes kedua layak dilakukan sebelum memulai pengobatan.` };
   },
-  kuis: { q: 'Penyakit menjadi makin langka, sedangkan tesnya tetap sama. Apa yang terjadi pada peluang sakit setelah hasil positif?', opsi: ['Turun', 'Tetap, karena tesnya sama', 'Naik'], benar: 0, sebab: 'Prior turun, sehingga porsi positif palsu di antara semua hasil positif membesar. Geser prevalensi ke kiri untuk melihatnya.' },
+  kuis: [
+    { q: 'Penyakit menjadi makin langka, sedangkan tesnya tetap sama. Apa yang terjadi pada peluang sakit setelah hasil positif?', benar: 0, opsi: [
+      ['Turun', 'Prior turun, sehingga porsi positif palsu di antara semua hasil positif membesar. Geser prevalensi ke kiri di lab untuk melihatnya.'],
+      ['Tetap, karena tesnya sama', 'Tesnya memang sama, tetapi orang yang dites berbeda. Makin sedikit yang sakit, makin banyak hasil positif yang berasal dari orang sehat.'],
+      ['Naik', 'Arahnya terbalik. Penyakit yang lebih langka berarti keyakinan awalnya lebih rendah, dan hasil positif mengangkatnya dari titik yang lebih rendah itu.']] },
+    { q: 'Sensitivitas sebuah tes 95%. Kalimat mana yang benar?', benar: 2, opsi: [
+      ['Orang yang hasilnya positif berpeluang 95% sakit', 'Ini kebalikannya. Peluang sakit jika positif juga bergantung pada kelangkaan penyakitnya, jadi bisa jauh di bawah 95%.'],
+      ['Dari 100 orang yang dites, 95 mendapat hasil yang benar', 'Sensitivitas hanya menghitung orang sakit. Ketepatan untuk orang sehat diukur oleh spesifisitas.'],
+      ['Dari 100 orang sakit, sekitar 95 mendapat hasil positif', 'Sensitivitas adalah peluang positif jika sakit. Untuk membalik arahnya, diperlukan teorema Bayes.']] },
+    { q: 'Bu Ratna menjalani tes kedua. Prior mana yang dipakai untuk menghitungnya?', benar: 1, opsi: [
+      ['2%, prevalensi di masyarakat', 'Angka itu berlaku sebelum ada hasil tes. Memakainya lagi berarti melupakan hasil tes pertama.'],
+      [`${pct(bayesTest(.02, .9, .92))}, posterior dari tes pertama`, `Posterior tes pertama menjadi prior tes kedua. Jika hasilnya positif lagi, peluangnya naik ke ${pct(bayesTest(bayesTest(.02, .9, .92), .9, .92))}.`],
+      ['50%, supaya netral', 'Prior 50% membuang dua hal yang sudah diketahui: penyakitnya langka, dan tes pertamanya positif.']] },
+  ],
 },
 /* ---------------------------------------------------------------- 2 */
 {
   id: 'beta', grup: 'Dasar', nama: 'Prior ke posterior', r: '02_beta_binomial', tanya: 'Bagaimana pengetahuan lama digabung dengan data baru yang sedikit?',
   cerita: `<p>Dinas kesehatan akan memberi bantuan sanitasi ke sebuah desa jika proporsi rumah tangga tanpa sanitasi layak <b>lebih dari 30%</b>. Petugas mengunjungi 20 rumah tangga, dan <b>9</b> di antaranya tidak punya sanitasi layak.</p><p>Desa-desa sekitar biasanya berada di kisaran 20%. Informasi itu setara dengan pernah mengamati sekitar 10 rumah tangga. Seberapa yakin dinas bahwa desa ini melewati batas?</p>`,
-  ide: `<p>Proporsi yang dicari disebut θ (teta), nilainya antara 0 dan 1. Pengetahuan lama ditulis sebagai distribusi Beta(a, b). Bacalah a dan b sebagai catatan lama: a kejadian “ya” dan b kejadian “tidak”.</p><div class="eq">${w('post', 'posterior')} ∝ ${w('data', 'likelihood')} × ${w('prior', 'prior')}<br>Beta(a, b) + data (y dari n) → Beta(a + y, b + n − y)</div><p>Prior ini disebut <i>konjugat</i>: posteriornya tetap berbentuk Beta, sehingga cukup dijumlahkan. Tanda ∝ berarti “sebanding dengan”; tinggi kurva kemudian disesuaikan agar luasnya 1.</p>`,
+  ide: `<p>Proporsi yang dicari disebut θ (teta), nilainya antara 0 dan 1. Pengetahuan lama ditulis sebagai distribusi Beta(a, b). Bacalah a dan b sebagai catatan lama: a kejadian “ya” dan b kejadian “tidak”.</p><div class="eq">${w('post', 'posterior')} ${SEBANDING} ${w('data', 'likelihood')} × ${w('prior', 'prior')}<br>Beta(a, b) + data (y dari n) → Beta(a + y, b + n − y)</div><p>Prior ini disebut <i>konjugat</i>: posteriornya tetap berbentuk Beta, sehingga cukup dijumlahkan. Tanda ${SEBANDING} berarti “sebanding dengan”; tinggi kurva kemudian disesuaikan agar luasnya 1.</p>`,
   kontrol: [
     { k: 'a', label: 'a, “ya” dari catatan lama', ket: 'Bersama b menentukan letak prior', min: 0.5, max: 60, step: 0.5, val: 2, fmt: v => fmt(v, 1) },
     { k: 'b', label: 'b, “tidak” dari catatan lama', ket: 'a + b menentukan kekuatan prior', min: 0.5, max: 100, step: 0.5, val: 8, fmt: v => fmt(v, 1) },
@@ -108,7 +138,6 @@ jika ada tes berikutnya:
   hitung(S) { const A = S.a + S.y, B = S.b + S.n - S.y; return { A, B, rata: A / (A + B), lo: betaInv(.025, A, B), hi: betaInv(.975, A, B), lewat: 1 - betaCdf(S.batas, A, B), w: (S.a + S.b) / (S.a + S.b + S.n), p0: S.a / (S.a + S.b), ph: S.n ? S.y / S.n : NaN }; },
   angka: (S, R) => [[pct(R.rata), 'rata-rata posterior'], [`${pct(R.lo, 0)} – ${pct(R.hi, 0)}`, 'interval kredibel 95%'], [pct(R.lewat), `peluang θ di atas ${pct(S.batas, 0)}`], [pct(R.w, 0), 'bobot prior dalam rata-rata']],
   kata: (S, R) => S.n === 0 ? 'Belum ada data, jadi posterior persis sama dengan prior.' : `Rata-rata posterior ${pct(R.rata)} terletak di antara prior (${pct(R.p0)}) dan data (${pct(R.ph)}). ${R.w > 0.5 ? 'Prior masih lebih kuat daripada data karena a + b lebih besar daripada n.' : 'Data lebih menentukan karena n lebih besar daripada a + b.'}`,
-  kunci: R => `rata-rata ${pct(R.rata)}, lebar interval ${pct(R.hi - R.lo, 0)}`,
   grafik: [
     { judul: 'Tiga kurva dalam satu gambar', full: true, baca: (S) => `<b>Sumbu&nbsp;X</b>: nilai θ yang mungkin. <b>Sumbu&nbsp;Y</b>: kepadatan peluang. Peluang dibaca dari <i>luas</i> di bawah kurva, bukan tingginya, sehingga tinggi boleh melebihi 1. Bagian biru yang diarsir adalah P(θ > ${pct(S.batas, 0)}).`,
       spec(S, R) {
@@ -122,11 +151,12 @@ jika ada tes berikutnya:
         return { h: 260, x: { min: 0, max: 200, lab: 'n, banyaknya rumah tangga yang dikunjungi', short: 'n' }, y: { min: 0, max: Math.min(1, Math.max(ph, R.p0) * 1.25 + .05), lab: 'Rata-rata posterior θ' }, layers: [{ t: 'line', c: 'prior', dash: 1, name: 'Rata-rata prior', p: [[0, R.p0], [200, R.p0]] }, { t: 'line', c: 'data', dash: 1, name: 'Proporsi data', p: [[0, ph], [200, ph]] }, { t: 'line', c: 'post', sw: 3, name: 'Rata-rata posterior', p: line(f, 0, 200, 101) }, { t: 'dots', c: 'post', r: 6, p: [[S.n, R.rata]] }] };
       } },
   ],
+  ukur: { rata: ['rata-rata posterior', R => R.rata, v => pct(v), dekat(.02)], lebar: ['lebar interval 95%', R => R.hi - R.lo, v => fmt(100 * v, 0) + ' poin', dekat(.02)], bobot: ['bobot prior', R => R.w, v => pct(v, 0)] },
   efek: [
-    { ubah: 'Prior 10 kali lebih kuat: a = 20, b = 80', set: { a: 20, b: 80 }, kenapa: 'Rata-rata prior tetap 20%, tetapi kini setara 100 pengamatan lama. Dua puluh data baru sulit menggesernya.' },
-    { ubah: 'Prior datar: a = 1, b = 1', set: { a: 1, b: 1 }, kenapa: 'Semua nilai θ dianggap sama mungkin, sehingga posterior hampir sama dengan likelihood.' },
-    { ubah: 'Data 10 kali lebih banyak: 90 dari 200', set: { n: 200, y: 90 }, kenapa: 'Persentasenya tetap 45%, tetapi interval menyempit dan prior nyaris tidak terasa.' },
-    { ubah: 'Tidak ada kejadian: 0 dari 20', set: { y: 0 }, kenapa: 'Proporsi data 0%, tetapi posterior tidak menyimpulkan mustahil. Interval klasik p ± 1,96 × SE akan memberi lebar nol.' },
+    { ubah: 'Prior 10 kali lebih kuat: a = 20, b = 80', set: { a: 20, b: 80 }, lihat: ['rata', 'bobot'], kenapa: 'Rata-rata prior tetap 20%, tetapi kini setara 100 pengamatan lama. Dua puluh data baru sulit menggesernya.' },
+    { ubah: 'Prior datar: a = 1, b = 1', set: { a: 1, b: 1 }, lihat: ['rata', 'bobot'], kenapa: 'Semua nilai θ dianggap sama mungkin, sehingga posterior hampir sama dengan likelihood dan mendekati proporsi data, 45%.' },
+    { ubah: 'Data 10 kali lebih banyak: 90 dari 200', set: { n: 200, y: 90 }, lihat: ['lebar', 'bobot'], kenapa: 'Persentasenya tetap 45%, tetapi keyakinan bertambah: interval menyempit dan prior nyaris tidak terasa.' },
+    { ubah: 'Tidak ada kejadian: 0 dari 20', set: { y: 0 }, lihat: ['rata'], soal: { q: R0 => `Proporsi data menjadi 0%. Rata-rata posterior, yang sekarang ${pct(R0.rata)}, akan:`, opsi: ['Tepat 0%', 'Turun, tetapi di atas 0%', 'Hampir tetap'], benar: (R, R0) => (R.rata <= 0 ? 0 : R0.rata - R.rata > .02 ? 1 : 2) }, kenapa: 'Catatan lama masih menyumbang 2 “ya”, sehingga posterior tidak menyimpulkan mustahil. Interval klasik p ± 1,96 × SE akan memberi lebar nol.' },
   ],
   pseudo: `a ← {a};  b ← {b}                 # prior, setara a + b pengamatan lama
 y ← {y} kejadian dari n ← {n}     # data baru
@@ -141,7 +171,20 @@ P(θ > {batas}) ← 1 − CDF Beta(a_baru, b_baru) di {batas}`,
     return { langkah: ['Tulis pengetahuan lama sebagai Beta(2, 8): rata-ratanya 2 ÷ 10 = 20%, dan bobotnya setara 10 rumah tangga.', 'Tambahkan data. a menjadi 2 + 9 = 11, dan b menjadi 8 + 11 = 19. Posteriornya Beta(11, 19).', `Rata-rata posterior 11 ÷ 30 = <b>${pct(R.rata)}</b>, dengan interval kredibel 95% dari ${pct(R.lo)} sampai ${pct(R.hi)}.`, `Luas posterior di atas 30% adalah <b>${pct(R.lewat)}</b>.`],
       jawab: `Dinas ${pct(R.lewat, 0)} yakin desa ini melewati batas 30%. Apakah itu cukup bergantung pada kerugian jika keliru: bila salah memberi bantuan tidak mahal, jalankan; bila mahal, kunjungi lebih banyak rumah tangga dulu.` };
   },
-  kuis: { q: 'Prior Beta(2, 8) dan Beta(20, 80) sama-sama berata-rata 20%. Mana yang lebih kuat menarik posterior ke arah 20%?', opsi: ['Beta(2, 8)', 'Sama kuat', 'Beta(20, 80)'], benar: 2, sebab: 'Kekuatan prior ditentukan oleh a + b. Beta(20, 80) setara 100 pengamatan, sedangkan Beta(2, 8) hanya 10.' },
+  kuis: [
+    { q: 'Prior Beta(2, 8) dan Beta(20, 80) sama-sama berata-rata 20%. Mana yang lebih kuat menarik posterior ke arah 20%?', benar: 2, opsi: [
+      ['Beta(2, 8)', 'Beta(2, 8) hanya setara 10 pengamatan, sehingga data baru mudah menggesernya.'],
+      ['Sama kuat', 'Rata-ratanya sama, tetapi kekuatannya berbeda. Bandingkan jumlah a + b keduanya.'],
+      ['Beta(20, 80)', 'Kekuatan prior ditentukan oleh a + b. Beta(20, 80) setara 100 pengamatan, sedangkan Beta(2, 8) hanya 10.']] },
+    { q: `Interval kredibel 95% untuk θ adalah ${pct(betaInv(.025, 11, 19), 0)} sampai ${pct(betaInv(.975, 11, 19), 0)}. Apa artinya?`, benar: 0, opsi: [
+      ['θ berada di rentang itu dengan peluang 95%', 'Interval kredibel memang dibaca langsung seperti ini, asalkan model dan priornya diterima.'],
+      ['95% desa lain punya θ di rentang itu', 'Rentang ini tentang satu desa yang disurvei. Sebaran antardesa adalah pertanyaan lain.'],
+      ['Jika survei diulang terus, 95% intervalnya memuat θ', 'Itu arti interval kepercayaan klasik. Yang dinilai di sana adalah cara membuat intervalnya, bukan satu interval ini.']] },
+    { q: 'Priornya Beta(2, 8), lalu datang data 4 “ya” dari 10. Apa posteriornya?', benar: 1, opsi: [
+      ['Beta(4, 6)', 'Itu baru datanya. Catatan lama, 2 “ya” dan 8 “tidak”, belum ikut dijumlahkan.'],
+      ['Beta(6, 14)', '2 + 4 = 6 untuk “ya”, dan 8 + 6 = 14 untuk “tidak”.'],
+      ['Beta(6, 18)', 'Bagian “ya” sudah tepat. Untuk “tidak”, yang ditambahkan adalah 10 − 4 = 6, sedangkan di sini ditambahkan 10.']] },
+  ],
 },
 /* ---------------------------------------------------------------- 3 */
 {
@@ -161,7 +204,6 @@ P(θ > {batas}) ← 1 − CDF Beta(a_baru, b_baru) di {batas}`,
   },
   angka: (S, R) => [[R.g.ok ? pct(R.g.mean) : '–', 'rata-rata posterior dari grid'], [pct(R.exact), 'nilai eksak (4.001 titik)'], [R.g.ok ? fmt(100 * Math.abs(R.g.mean - R.exact), 2) + ' poin' : '–', 'galat karena grid kasar'], [R.g.ok ? pct(R.g.above(.8)) : '–', `P(θ > 80%) dari grid; eksaknya ${pct(R.lewat)}`]],
   kata: (S, R) => !R.g.ok ? 'Tidak ada titik grid dengan peluang di atas nol. Tambah jumlah titik.' : S.G < 12 ? `Jarak antartitik ${fmt(1 / (S.G - 1), 2)}, terlalu lebar untuk mengikuti lekuk kurva. Perhatikan P(θ > 80%), yang paling mudah meleset.` : `Jarak antartitik ${fmt(1 / (S.G - 1), 3)}. Batang mengikuti kurva eksak, dan galatnya mengecil jika titik ditambah.`,
-  kunci: R => `rata-rata ${pct(R.g.mean)}, P(θ > 80%) ${pct(R.g.above(.8))}`,
   grafik: [
     { judul: 'Posterior sebagai deretan titik', full: true, baca: '<b>Sumbu&nbsp;X</b>: nilai θ yang mungkin. <b>Sumbu&nbsp;Y</b>: kepadatan peluang. Tinggi tiap titik adalah peluangnya dibagi jarak antartitik, supaya bisa dibandingkan dengan kurva eksak.',
       spec: (S, R) => ({ h: 330, x: { min: -.015, max: 1.015, lab: 'θ, peluang bus tepat waktu', short: 'θ', ticks: [0, .2, .4, .6, .8, 1].map(v => ({ v, label: fmt(v, 1) })) }, y: { lab: 'Kepadatan peluang' }, layers: [{ t: 'line', c: 'prior', name: 'Prior', p: R.prior }, { t: 'line', c: 'post', sw: 3, name: 'Posterior eksak', p: R.ex.points.filter((_, i) => i % 10 === 0) }, { t: 'stems', name: 'Hasil grid', p: R.g.x.map((x, i) => [x, R.g.p[i] * (S.G - 1)]) }, { t: 'v', x: .8, label: 'klaim 80%' }] }) },
@@ -171,11 +213,12 @@ P(θ > {batas}) ← 1 − CDF Beta(a_baru, b_baru) di {batas}`,
         return { h: 260, x: { min: .7, max: 6.3, lab: 'Banyak parameter', ticks: p.map(([v]) => ({ v, label: v })) }, y: { min: 0, max: 14.5, lab: 'Titik yang dihitung', wide: 84, ticks: [[0, '1'], [3, 'ribu'], [6, 'juta'], [9, 'miliar'], [12, 'triliun']].map(([v, label]) => ({ v, label })) }, tip: x => { const k = clamp(Math.round(x), 1, 6); return [['Parameter', k], ['Titik', fmt(S.G ** k, 0)]]; }, table: () => ({ head: ['Banyak parameter', 'Titik yang dihitung'], rows: p.map(([k]) => [k, fmt(S.G ** k, 0)]) }), layers: [{ t: 'line', p }, { t: 'dots', p, r: 5, label: `${S.G} titik per parameter` }] };
       } },
   ],
+  ukur: { rata: ['rata-rata posterior', R => R.g.mean, v => pct(v), dekat(.02)], lewat: ['P(θ > 80%) dari grid', R => R.g.above(.8), v => pct(v), dekat(.01)] },
   efek: [
-    { ubah: 'Titik grid hanya 5', set: { G: 5 }, kenapa: 'Tidak ada titik di antara 0,75 dan 1, sehingga peluang di atas 80% terhitung nol. Kesimpulannya salah karena alat hitungnya, bukan datanya.' },
-    { ubah: 'Titik grid 200', set: { G: 200 }, kenapa: 'Hasil mendekati nilai eksak. Untuk satu parameter, biayanya tetap sepele.' },
-    { ubah: 'Prior datar', set: { prior: 'datar' }, kenapa: 'Nilai di bawah 50% kini diperbolehkan, sehingga rata-rata turun.' },
-    { ubah: 'Data 40 dari 60', set: { n: 60, y: 40 }, kenapa: 'Persentasenya sama, tetapi posterior menyempit. Grid yang tadinya cukup kini hanya punya beberapa titik di daerah penting.' },
+    { ubah: 'Titik grid hanya 5', set: { G: 5 }, lihat: ['lewat'], kenapa: 'Tidak ada titik di antara 0,75 dan 1, sehingga peluang di atas 80% terhitung nol. Kesimpulannya salah karena alat hitungnya, padahal datanya sama.' },
+    { ubah: 'Titik grid 200', set: { G: 200 }, lihat: ['lewat'], kenapa: R => `Hasilnya mendekati nilai eksak, ${pct(R.lewat)}. Untuk satu parameter, biaya 200 titik tetap sepele.` },
+    { ubah: 'Prior datar', set: { prior: 'datar' }, lihat: ['rata'], kenapa: 'Nilai di bawah 50% kini diperbolehkan, sehingga rata-rata tertarik ke bawah.' },
+    { ubah: 'Data 40 dari 60', set: { n: 60, y: 40 }, lihat: ['rata', 'lewat'], kenapa: R => `Persentasenya sama, jadi pusatnya hampir tidak bergeser. Yang berubah adalah lebarnya: posterior menyempit, dan grid yang tadinya cukup kini hanya punya beberapa titik di daerah penting. P(θ > 80%) eksaknya ${pct(R.lewat)}.` },
   ],
   pseudo: `titik ← {G} nilai θ berjarak sama dari 0 sampai 1
 
@@ -190,13 +233,108 @@ P(θ > 0,8) ← jumlah(p untuk θ > 0,8)`,
     return { langkah: ['Buat titik θ dari 0 sampai 1. Beri prior 0 untuk θ di bawah 0,5 dan 1 untuk sisanya.', 'Di tiap titik, kalikan prior dengan likelihood binomial θ⁶ × (1 − θ)³.', 'Bagi semua hasil dengan jumlahnya. Kini tiap titik punya peluang, dan totalnya 1.', `Dengan 21 titik, rata-ratanya ${pct(R.g.mean)}. Dengan grid sangat rapat, ${pct(R.exact)}. Jumlahkan peluang titik di atas 0,8: eksaknya <b>${pct(R.lewat)}</b>.`],
       jawab: `Klaim “setidaknya 80%” hanya punya peluang sekitar ${pct(R.lewat, 0)}. Klaim itu lemah, tetapi 9 perjalanan belum cukup untuk menolaknya mentah-mentah.` };
   },
-  kuis: { q: 'Model punya 6 parameter dan Anda memakai 100 titik per parameter. Berapa titik yang harus dihitung?', opsi: ['600', '1 juta', '1 triliun'], benar: 2, sebab: '100 pangkat 6 = 10¹², yaitu satu triliun. Karena itu model berparameter banyak memakai cara lain, misalnya MCMC.' },
+  kuis: [
+    { q: 'Model punya 6 parameter dan Anda memakai 100 titik per parameter. Berapa titik yang harus dihitung?', benar: 2, opsi: [
+      ['600', 'Itu kalau tiap parameter dihitung sendiri-sendiri. Grid memuat semua kombinasi, jadi 100 dikalikan enam kali.'],
+      ['1 juta', '1 juta adalah 100 pangkat 3, yaitu untuk 3 parameter.'],
+      ['1 triliun', '100 pangkat 6 = 10¹², yaitu satu triliun. Karena itu model berparameter banyak memakai cara lain, misalnya MCMC.']] },
+    { q: 'Mengapa hasil prior × likelihood di semua titik dibagi dengan jumlahnya?', benar: 0, opsi: [
+      ['Supaya semua peluang berjumlah 1', 'Hasil kalinya baru menunjukkan perbandingan antartitik. Setelah dibagi jumlahnya, angka-angka itu menjadi peluang.'],
+      ['Supaya puncaknya berada di nilai yang benar', 'Letak puncak tidak berubah, karena semua titik dibagi dengan angka yang sama.'],
+      ['Supaya pengaruh prior hilang', 'Prior tetap ikut menentukan bentuknya. Pembagian ini hanya mengubah skala.']] },
+    { q: `Dengan 5 titik, P(θ > 80%) terhitung ${pct(lewat80(5), 0)}, padahal eksaknya ${pct(lewat80(10001))}. Apa sebabnya?`, benar: 1, opsi: [
+      ['Datanya hanya 9 perjalanan', `Data yang sama memberi ${pct(lewat80(200))} jika titiknya 200. Jadi yang kurang adalah titiknya.`],
+      ['Tidak ada titik di antara 75% dan 100%', 'Satu-satunya titik di atas 80% adalah 100%, dan di sana likelihood nol karena ada bus yang terlambat.'],
+      ['Priornya nol di bawah 50%', 'Prior itu hanya menghapus nilai di bawah 50%, sedangkan yang ditanyakan adalah daerah di atas 80%.']] },
+  ],
 },
 /* ---------------------------------------------------------------- 4 */
 {
+  id: 'sampel', grup: 'Menghitung langsung', nama: 'Dari rumus ke sampel', r: '03b_sampel', tanya: 'Bagaimana angka acak bisa menjawab pertanyaan yang tidak punya rumus?',
+  cerita: `<p>Dana sanitasi ternyata hanya cukup untuk <b>satu desa</b> dulu. Di desa pertama, 9 dari 20 rumah tangga tidak punya sanitasi layak. Di desa kedua, 12 dari 40. Untuk keduanya, dinas memakai prior yang sama: Beta(2, 8).</p><p>Pertanyaan tentang satu desa sudah terjawab di modul <a href="#beta">Prior ke posterior</a> dengan satu fungsi R, <code>pbeta()</code>. Sekarang pertanyaannya lain: <b>seberapa yakin dinas bahwa desa pertama lebih parah daripada desa kedua?</b> R tidak punya fungsi bawaan untuk itu.</p>`,
+  ide: `<p>Sebuah distribusi bisa diwakili oleh banyak angka acak yang diambil darinya. Angka-angka itu disebut <i>sampel</i>. Nilai yang lebih mungkin lebih sering terambil, sehingga peluang suatu kejadian kira-kira sama dengan <b>bagian sampel yang memenuhinya</b>.</p><div class="eq">P(θ > 30%) ≈ banyaknya sampel di atas 30% ÷ N<br>P(θ₁ > θ₂) ≈ banyaknya pasangan dengan θ₁ > θ₂ ÷ N</div><p>Pertanyaan yang lebih rumit tidak membuat caranya lebih sulit. Ambil sampel, lalu hitung berapa kali jawabannya “ya”. Cara ini bernama <i>Monte Carlo</i>. Harganya adalah galat acak, yang besarnya sekitar √(p × (1 − p) ÷ N). Karena N ada di dalam akar, galat sepersepuluh memerlukan sampel 100 kali lipat.</p>`,
+  kontrol: [
+    { k: 'tanya', label: 'Pertanyaan', opsi: [['batas', 'Satu desa'], ['dua', 'Dua desa']], val: 'batas' },
+    { k: 'N', label: 'N, banyak sampel', min: 10, max: 10000, val: 100, ...logSlider(0) },
+    { k: 'batas', label: 'Batas untuk satu desa', min: 0.05, max: 0.95, step: 0.01, val: 0.3, fmt: v => pct(v, 0), mati: S => S.tanya === 'dua' },
+    { k: 'y2', label: 'Desa kedua, tanpa sanitasi layak', ket: 'Dari 40 rumah tangga', min: 0, max: 40, step: 1, val: 12, fmt: v => fmt(v, 0), mati: S => S.tanya === 'batas' },
+    { k: 'seed', acak: true, val: 1 },
+  ],
+  hitung(S) {
+    const N = Math.round(S.N), dua = S.tanya === 'dua', c = 2 + S.y2, d = 48 - S.y2;
+    const t1 = betaDraws(N, 11, 19, rng(S.seed)), t2 = betaDraws(N, c, d, rng(S.seed + 7e6)), ya = t1.map((t, i) => t > (dua ? t2[i] : S.batas));
+    const exact = dua ? betaBeats(11, 19, c, d) : 1 - betaCdf(S.batas, 11, 19); let k = 0;
+    const jalan = ya.map((v, i) => [i + 1, (k += v) / (i + 1)]);
+    return { N, dua, c, t1, t2, ya, k, jalan, est: k / N, exact, se: Math.sqrt(exact * (1 - exact) / N) };
+  },
+  angka: (S, R) => [[pct(R.est), R.dua ? 'pasangan sampel dengan θ₁ > θ₂' : `sampel di atas ${pct(S.batas, 0)}`], [pct(R.exact), 'nilai eksak'], [fmt(100 * Math.abs(R.est - R.exact), 1) + ' poin', 'selisih keduanya'], [fmt(100 * R.se, 1) + ' poin', `galat baku untuk ${fmt(R.N, 0)} sampel`]],
+  kata: (S, R) => `Dari ${fmt(R.N, 0)} ${R.dua ? 'pasang sampel' : 'sampel'}, ${fmt(R.k, 0)} ${R.dua ? 'menunjukkan desa pertama lebih parah' : `berada di atas ${pct(S.batas, 0)}`}: ${fmt(R.k, 0)}&nbsp;÷&nbsp;${fmt(R.N, 0)} = ${pct(R.est)}. ${Math.abs(R.est - R.exact) > 2 * R.se ? 'Kali ini melesetnya lebih jauh daripada biasanya. Itu bisa terjadi sesekali.' : `Tekan “Acak ulang” beberapa kali: perkiraannya biasanya tetap dalam jarak ${fmt(200 * R.se, 1)} poin dari nilai eksak.`}`,
+  grafik: [
+    { judul: 'Sampel, dan bagian yang menjawab “ya”', full: true, baca: (S, R) => R.dua
+      ? `<b>Sumbu&nbsp;X</b>: θ₁, proporsi di desa pertama. <b>Sumbu&nbsp;Y</b>: θ₂, proporsi di desa kedua. Satu titik mewakili satu pasang sampel. Di bawah garis miring, desa pertama lebih parah.${R.N > 2000 ? ' Yang digambar hanya 2.000 pasang pertama.' : ''}`
+      : '<b>Sumbu&nbsp;X</b>: θ₁, proporsi rumah tangga tanpa sanitasi layak di desa pertama. <b>Sumbu&nbsp;Y</b>: kepadatan peluang. Batang yang lebih gelap adalah sampel di atas batas. Makin banyak sampel, makin rapat batangnya mengikuti kurva.',
+      spec(S, R) {
+        const table = () => ({ head: ['Sampel ke-', 'θ₁', ...(R.dua ? ['θ₂', 'θ₁ > θ₂'] : [`Di atas ${pct(S.batas, 0)}`])], rows: R.t1.slice(0, 20).map((t, i) => [i + 1, pct(t), ...(R.dua ? [pct(R.t2[i])] : []), R.ya[i] ? 'ya' : 'tidak']) });
+        if (R.dua) {
+          const hi = Math.min(1, Math.max(.7, R.c / 50 + .25)), p = R.t1.slice(0, 2000).map((t, i) => [t, R.t2[i]]), r = R.N > 500 ? 1.8 : 3;
+          return { h: 380, table, x: { min: 0, max: hi, lab: 'θ₁, proporsi di desa pertama', short: 'θ₁' }, y: { min: 0, max: hi, lab: 'θ₂, proporsi di desa kedua' }, tip: (x, y) => [['θ₁', pct(x)], ['θ₂', pct(y)], ['Lebih parah', x > y ? 'desa pertama' : 'desa kedua']],
+            layers: [{ t: 'dots', c: 'muted', ring: false, r, o: .45, name: 'Desa kedua lebih parah', p: p.filter((_, i) => !R.ya[i]) }, { t: 'dots', ring: false, r, o: .8, name: 'Desa pertama lebih parah', p: p.filter((_, i) => R.ya[i]) }, { t: 'line', dash: 1, p: [[0, 0], [hi, hi]], label: 'θ₁ = θ₂', at: [.93 * hi, .93 * hi] }] };
+        }
+        const h = R.N < 50 ? .05 : R.N < 500 ? .04 : .02, lo = S.batas - h * Math.ceil(S.batas / h), n = Math.ceil((1 - lo) / h), b = histogram(R.t1, lo, lo + n * h, n), kurva = line(x => betaPdf(x, 11, 19), 0, 1);
+        return { h: 330, table, x: { min: 0, max: 1, lab: 'θ₁, proporsi tanpa sanitasi layak di desa pertama', short: 'θ₁' }, y: { lab: 'Kepadatan peluang', max: 1.35 * Math.max(...kurva.map(q => q[1])) },
+          layers: [{ t: 'bars', name: 'Sampel di bawah batas', o: .22, b: b.filter(q => q[0] < S.batas - 1e-9) }, { t: 'bars', name: 'Sampel di atas batas', o: .6, b: b.filter(q => q[0] >= S.batas - 1e-9) }, { t: 'line', c: 'post', sw: 3, name: 'Posterior eksak', p: kurva }, { t: 'v', x: S.batas, label: `batas ${pct(S.batas, 0)}` }] };
+      } },
+    { judul: 'Perkiraan dari sampel pertama sampai ke-N', full: true, baca: '<b>Sumbu&nbsp;X</b>: banyaknya sampel yang sudah dipakai; tiap angka 10 kali lipat angka sebelumnya. <b>Sumbu&nbsp;Y</b>: perkiraan peluang sampai saat itu. Sekitar 95% perkiraan jatuh di antara dua garis putus-putus, yang menyempit perlahan.',
+      spec(S, R) {
+        const e = n => 1.96 * Math.sqrt(R.exact * (1 - R.exact) / n), min = Math.max(0, R.exact - .35), max = Math.min(1, R.exact + .35), tepi = t => line(x => clamp(R.exact + t * e(10 ** x), 0, 1), .5, 4);
+        const p = R.jalan.filter(([n], i) => n <= 300 || i % 20 === 0 || n === R.N).map(([n, v]) => [Math.log10(n), v]);
+        return { h: 270, x: { min: 0, max: 4, lab: 'Banyak sampel yang sudah dipakai', ticks: [0, 1, 2, 3, 4].map(v => ({ v, label: fmt(10 ** v, 0) })) }, y: { min, max, lab: 'Perkiraan peluang', ticks: seq(0, 1, 11).filter(v => v >= min - 1e-9 && v <= max + 1e-9).map(v => ({ v, label: pct(v, 0) })) },
+          tip: x => { const n = clamp(Math.round(10 ** x), 1, R.N); return [['Sampel', fmt(n, 0)], ['Perkiraan', pct(R.jalan[n - 1][1])], ['Eksak', pct(R.exact)]]; },
+          table: () => ({ head: ['Banyak sampel', 'Perkiraan', 'Galat baku (poin)'], rows: [...[10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(n => n < R.N), R.N].map(n => [fmt(n, 0), pct(R.jalan[n - 1][1]), fmt(100 * e(n) / 1.96, 1)]) }),
+          layers: [{ t: 'line', dash: 1, sw: 1.5, o: .6, name: 'Kisaran 95% perkiraan', p: tepi(1) }, { t: 'line', dash: 1, sw: 1.5, o: .6, p: tepi(-1) }, { t: 'line', name: 'Perkiraan', p }, { t: 'line', c: 'post', sw: 2.5, name: 'Nilai eksak', p: [[0, R.exact], [4, R.exact]] }, { t: 'dots', r: 5, p: [p.at(-1)] }] };
+      } },
+  ],
+  ukur: { galat: ['galat baku', R => R.se, v => fmt(100 * v, 1) + ' poin', sekitar(.2)], p: ['peluang θ₁ di atas batas', R => R.exact, v => pct(v), dekat(.02)] },
+  efek: [
+    { ubah: 'Sampel hanya 10', set: { N: 10 }, lihat: ['galat'], kenapa: 'Dengan 10 sampel, satu sampel saja sudah menggeser perkiraan 10 poin. Jawabannya hanya kasar.' },
+    { ubah: 'Sampel 100 kali lipat: 10.000', set: { N: 10000 }, lihat: ['galat'], soal: { q: R0 => `Galat baku sekarang ${fmt(100 * R0.se, 1)} poin. Setelah diubah, galatnya menjadi kira-kira:`, opsi: ['Seperseratus', 'Sepersepuluh', 'Separuh'], benar: (R, R0) => [.01, .1, .5].reduce((a, v, i, z) => (Math.abs(R.se / R0.se - v) < Math.abs(R.se / R0.se - z[a]) ? i : a), 0) }, kenapa: 'Galat mengecil menurut akar dari N, dan akar dari 100 adalah 10. Karena itu tambahan ketelitian makin lama makin mahal.' },
+    { ubah: 'Batas dinaikkan ke 40%', set: { batas: 0.4 }, lihat: ['p'], kenapa: 'Sampelnya sama persis, hanya garis batasnya yang bergeser. Lebih sedikit sampel yang melewatinya.' },
+    { ubah: 'Ganti pertanyaan: bandingkan dua desa', set: { tanya: 'dua' }, lihat: ['galat'], kenapa: 'Caranya tetap menghitung berapa kali jawabannya “ya”. Galatnya hanya bergantung pada N dan peluangnya, bukan pada rumitnya pertanyaan.' },
+  ],
+  pseudo: `N  ← {N}
+θ₁ ← N angka acak dari Beta(2 + 9, 8 + 11)       # desa pertama
+θ₂ ← N angka acak dari Beta(2 + {y2}, 8 + 40 − {y2})  # desa kedua
+
+P(θ₁ > {batas}) ≈ banyaknya θ₁ yang di atas {batas} / N
+P(θ₁ > θ₂)  ≈ banyaknya pasangan dengan θ₁ > θ₂ / N
+
+galat baku ← akar( p × (1 − p) / N )            # p = peluang di atas`,
+  catatan: 'Cara ini memerlukan fungsi yang langsung mengambil sampel dari posteriornya, seperti <code>rbeta()</code>. Importance sampling dan MCMC di modul-modul berikutnya dipakai ketika fungsi seperti itu tidak ada.',
+  solusi() {
+    const p = 1 - betaCdf(.3, 11, 19), q = betaBeats(11, 19, 14, 36);
+    return { langkah: [`Hitung kedua posterior. Desa pertama Beta(11, 19) dengan rata-rata ${pct(11 / 30)}, desa kedua Beta(14, 36) dengan rata-rata ${pct(14 / 50)}.`, `Uji caranya pada pertanyaan yang jawabannya sudah diketahui: P(θ₁ > 30%) = ${pct(p)} menurut <code>pbeta()</code>. Pada keluaran R, 10 sampel memberi 80%, 100 sampel memberi 87%, dan 10.000 sampel memberi 77,2%. Yang 100 kebetulan lebih meleset daripada yang 10. Galat baku menunjukkan besar meleset yang lazim, dan sesekali hasilnya lebih jauh dari itu.`, `Ambil 10.000 pasang sampel, satu angka dari tiap desa, lalu hitung berapa kali desa pertama lebih besar. Pada keluaran R, bagiannya 78,8%. Hitungan eksaknya <b>${pct(q)}</b>.`, 'Pasangan yang sama menjawab pertanyaan lain. Kurangkan θ₂ dari θ₁ di tiap pasangan. Pada keluaran R, selisihnya rata-rata 8,7 poin, dengan interval 95% dari −12 sampai 30 poin.'],
+      jawab: `Dinas ${pct(q, 0)} yakin desa pertama lebih parah. Jika harus memilih sekarang, pilih desa pertama. Peluang kelirunya masih sekitar 1 dari ${fmt(1 / (1 - q), 0)}, jadi bila sempat, tambah kunjungan di sana, karena sampelnya baru 20.` };
+  },
+  kuis: [
+    { q: 'Dari 1.000 sampel posterior, 230 bernilai di bawah 30%. Berapa perkiraan P(θ > 30%)?', benar: 2, opsi: [
+      ['23%', 'Itu bagian yang di bawah 30%. Yang ditanyakan adalah bagian di atasnya.'],
+      ['30%', '30% adalah batasnya. Peluangnya dibaca dari banyaknya sampel yang melewati batas itu.'],
+      ['77%', 'Yang di atas 30% ada 770 dari 1.000 sampel, jadi perkiraannya 77%.']] },
+    { q: 'Dengan 100 sampel, galat baku perkiraannya 4 poin. Berapa sampel yang diperlukan supaya menjadi 1 poin?', benar: 1, opsi: [
+      ['400', 'Sampel 4 kali lipat hanya membagi dua galatnya menjadi 2 poin, karena galat mengecil menurut akar dari N.'],
+      ['1.600', 'Galatnya harus menjadi seperempat, sehingga sampelnya perlu 4² = 16 kali lipat.'],
+      ['10.000', 'Sampel 100 kali lipat membuat galatnya sepersepuluh, yaitu 0,4 poin. Itu lebih teliti daripada yang diminta.']] },
+    { q: 'Anda menambah sampel acak dari 100 menjadi 10.000. Apa yang mengecil?', benar: 0, opsi: [
+      ['Galat hitungan komputer', 'Posteriornya tetap, karena datanya tetap 20 rumah tangga. Yang bertambah teliti hanya cara membacanya.'],
+      ['Ketidakpastian tentang θ', 'Ketidakpastian tentang θ berasal dari sedikitnya rumah tangga yang dikunjungi. Angka acak dari komputer tidak menguranginya.'],
+      ['Pengaruh prior', 'Pengaruh prior mengecil jika data surveinya bertambah. Sampel acak tidak membawa informasi baru tentang desa.']] },
+  ],
+},
+/* ---------------------------------------------------------------- 5 */
+{
   id: 'importance', grup: 'Menghitung langsung', nama: 'Importance sampling', r: '04_importance_sampling', tanya: 'Bisakah sampel dari distribusi yang salah dipakai untuk menjawab pertanyaan yang benar?',
   cerita: `<p>Sebuah klinik mencoba terapi baru pada 12 pasien, dan <b>9</b> sembuh. Dokter senior bersikap skeptis: menurutnya peluang sembuh sekitar 50%, dan nilai ekstrem jarang terjadi. Sikap itu ditulis sebagai prior normal pada skala logit.</p><p>Tidak ada fungsi R siap pakai untuk mengambil sampel dari posterior ini. Mengambil sampel dari distribusi normal biasa mudah. Berapa peluang sembuh terapi ini?</p>`,
-  ide: `<p>Ambil sampel dari distribusi mudah q (disebut <i>proposal</i>), lalu beri bobot pada tiap sampel. Sampel yang terlalu jarang diambil dibanding ${POST} mendapat bobot besar, dan sebaliknya.</p><div class="eq">bobotᵢ ∝ ${w('post', 'posterior(ηᵢ)')} ÷ q(ηᵢ)<br>ukuran sampel efektif (ESS) = 1 ÷ Σ bobotᵢ²</div><p>η (eta) adalah logit dari θ: η = log(θ ÷ (1 − θ)). η = 0 berarti peluang 50%, η = 1 berarti 73%, η = 2 berarti 88%.</p>`,
+  ide: `<p>Ambil sampel dari distribusi mudah q (disebut <i>proposal</i>), lalu beri bobot pada tiap sampel. Sampel yang terlalu jarang diambil dibanding ${POST} mendapat bobot besar, dan sebaliknya.</p><div class="eq">bobotᵢ ${SEBANDING} ${w('post', 'posterior(ηᵢ)')} ÷ q(ηᵢ)<br>ukuran sampel efektif (ESS) = 1 ÷ Σ bobotᵢ²</div><p>η (eta) adalah logit dari θ: η = log(θ ÷ (1 − θ)). η = 0 berarti peluang 50%, η = 1 berarti 73%, η = 2 berarti 88%.</p>`,
   kontrol: [
     { k: 'm', label: 'Pusat proposal', ket: 'Di mana sampel diambil', min: -4, max: 5, step: 0.1, val: 0.7, fmt: v => fmt(v, 1) },
     { k: 's', label: 'Lebar proposal (sd)', ket: 'Seberapa menyebar sampelnya', min: 0.1, max: 6, val: 0.8, ...logSlider(2) },
@@ -210,18 +348,18 @@ P(θ > 0,8) ← jumlah(p untuk θ > 0,8)`,
   },
   angka: (S, R) => [[pct(R.est), 'estimasi peluang sembuh'], [pct(R.exact), 'nilai eksak'], [`${nilaiEss(R.ess)}`, `ESS dari ${fmt(S.N, 0)} sampel`, R.ess > 0.3 * S.N ? ['ok', 'Efisien'] : R.ess > 100 ? null : ['no', 'Terlalu sedikit']], [pct(R.max), 'bobot satu sampel terbesar']],
   kata: (S, R) => R.max > .1 ? `Satu sampel memegang ${pct(R.max, 0)} dari seluruh bobot. Estimasi praktis ditentukan oleh segelintir titik, jadi jangan dipercaya.` : S.s < .35 ? 'Proposal lebih sempit daripada posterior. Ekornya jarang terambil, sehingga ESS dan estimasi berubah jauh setiap kali diacak ulang.' : R.ess / S.N < .3 ? `Banyak sampel jatuh di daerah yang hampir mustahil dan mendapat bobot nyaris nol. Dari ${fmt(S.N, 0)} sampel, yang berguna setara ${nilaiEss(R.ess)}.` : 'Proposal menutupi posterior dan sedikit lebih lebar. Bobot sampel hampir merata, dan ini kondisi yang dicari.',
-  kunci: (R, S) => `estimasi ${pct(R.est)}, ESS ${nilaiEss(R.ess)} dari ${fmt(S.N, 0)}`,
   grafik: [
     { judul: 'Proposal, posterior, dan sampel yang sudah dibobot', full: true, baca: '<b>Sumbu&nbsp;X</b>: η, yaitu logit peluang sembuh. <b>Sumbu&nbsp;Y</b>: kepadatan peluang. Batang abu-abu harus mengikuti kurva biru jika pembobotan berhasil.',
       spec: (S, R) => ({ h: 330, x: { min: -4, max: 6, lab: 'η, logit peluang sembuh', short: 'η' }, y: { lab: 'Kepadatan peluang', max: 1.1 * Math.min(2.4, Math.max(.75, normPdf(0, 0, S.s), ...R.b.map(b => b[2]))) }, tip: x => [['η', fmt(x)], ['Peluang sembuh', pct(plogis(x))], ['Posterior', fmt(at(EX.klinik.points, x))], ['Proposal', fmt(normPdf(x, S.m, S.s))]], layers: [{ t: 'bars', name: 'Sampel berbobot', b: R.b }, { t: 'line', dash: 1, name: 'Proposal q', p: line(x => normPdf(x, S.m, S.s), -4, 6, 401) }, { t: 'line', c: 'post', sw: 3, name: 'Posterior eksak', p: EX.klinik.points.filter((p, i) => i % 5 === 0 && p[0] >= -4 && p[0] <= 6) }] }) },
     { judul: 'Bobot tiap sampel', full: true, baca: '<b>Sumbu&nbsp;X</b>: posisi sampel (η). <b>Sumbu&nbsp;Y</b>: bobot relatif, dengan 1 berarti bobot rata-rata. Titik yang jauh di atas yang lain menandakan masalah.',
       spec(S, R) { const p = R.x.map((x, i) => [x, R.p[i] * S.N]), top = Math.max(...p.map(d => d[1])); return { h: 250, x: { min: -4, max: 6, lab: 'η, posisi sampel', short: 'η' }, y: { lab: 'Bobot (1 = rata-rata)', max: top * 1.12 }, layers: [{ t: 'h', y: 1 }, { t: 'dots', ring: false, r: 2.5, o: .5, name: 'Sampel', p }] }; } },
   ],
+  ukur: { est: ['estimasi peluang sembuh', R => R.est, v => pct(v), dekat(.02)], ess: ['ESS', R => R.ess, nilaiEss, sekitar(.2)], maks: ['bobot satu sampel terbesar', R => R.max, v => pct(v, v < .01 ? 2 : 1), dekat(.01)] },
   efek: [
-    { ubah: 'Proposal terlalu lebar: sd = 4', set: { s: 4 }, kenapa: 'Banyak sampel terbuang di daerah berpeluang rendah. Estimasi tetap benar, hanya boros.' },
-    { ubah: 'Proposal salah tempat: pusat −2, sd 0,6', set: { m: -2, s: 0.6 }, kenapa: 'Hampir tidak ada sampel di puncak posterior. Beberapa titik terluar menanggung seluruh bobot, dan estimasinya meleset.' },
-    { ubah: 'Proposal terlalu sempit: sd = 0,2', set: { s: 0.2 }, kenapa: 'Ekor posterior jarang terambil, dan begitu terambil bobotnya melonjak. ESS ikut tidak stabil: tekan “Acak ulang” dan lihat nilainya berubah jauh. Karena itu proposal sebaiknya lebih lebar daripada target.' },
-    { ubah: 'Sampel hanya 50', set: { N: 50 }, kenapa: 'Bobotnya sehat, tetapi galat acaknya besar. Tekan “Acak ulang” dan lihat estimasinya berpindah.' },
+    { ubah: 'Proposal terlalu lebar: sd = 4', set: { s: 4 }, lihat: ['est', 'ess'], kenapa: 'Banyak sampel terbuang di daerah berpeluang rendah, sehingga ESS turun. Estimasinya tetap benar, hanya boros.' },
+    { ubah: 'Proposal salah tempat: pusat −2, sd 0,6', set: { m: -2, s: 0.6 }, lihat: ['est', 'ess'], kenapa: 'Hampir tidak ada sampel di puncak posterior. Beberapa titik terluar menanggung seluruh bobot, dan estimasinya meleset.' },
+    { ubah: 'Proposal terlalu sempit: sd = 0,2', set: { s: 0.2 }, lihat: ['maks', 'ess'], kenapa: 'Ekor posterior jarang terambil, dan begitu terambil bobotnya melonjak. ESS ikut tidak stabil: di lab, tekan “Acak ulang” dan lihat nilainya berubah jauh. Karena itu proposal sebaiknya lebih lebar daripada target.' },
+    { ubah: 'Sampel hanya 50', set: { N: 50 }, lihat: ['ess'], kenapa: 'Bobotnya sehat, tetapi informasinya sedikit dan galat acaknya besar. Tekan “Acak ulang” di lab dan lihat estimasinya berpindah.' },
   ],
   pseudo: `ulangi untuk i = 1 sampai {N}:
     η[i]     ← sampel acak dari Normal({m}, {s})
@@ -236,9 +374,22 @@ ESS      ← 1 / jumlah(w²)`,
     return { langkah: ['Tulis log posterior: log binomial(9 dari 12) ditambah log Normal(0, 1) untuk η. Konstanta boleh diabaikan karena bobot dinormalkan.', 'Pilih proposal Normal(0,7; 0,8). Pusatnya dekat puncak posterior dan sedikit lebih lebar.', `Hitung bobot, lalu rata-ratakan peluang sembuh dengan bobot itu. Hasilnya mendekati nilai eksak <b>${pct(R.exact)}</b>.`, 'Periksa ESS. Pada keluaran R, proposal yang baik memberi ESS sekitar 1.632 dari 2.000, sedangkan proposal yang salah tempat hanya sekitar 9.'],
       jawab: `Peluang sembuh diperkirakan ${pct(R.exact, 0)}. Angka ini di bawah 75% dari data mentah (9 dari 12) karena sikap skeptis dokter ikut diperhitungkan.` };
   },
-  kuis: { q: 'Importance sampling dengan 2.000 sampel menghasilkan ESS = 9. Apa artinya?', opsi: ['Estimasi setara dengan sekitar 9 sampel bebas, jadi proposal harus diganti', 'Sembilan sampel rusak dan harus dibuang', 'Hasilnya tetap akurat karena 2.000 sampel sudah banyak'], benar: 0, sebab: 'ESS mengukur banyaknya informasi, bukan banyaknya baris. Bobot terkumpul di beberapa sampel karena proposal jauh dari posterior.' },
+  kuis: [
+    { q: 'Importance sampling dengan 2.000 sampel menghasilkan ESS = 9. Apa artinya?', benar: 0, opsi: [
+      ['Ketelitiannya setara 9 sampel bebas, jadi proposal harus diganti', 'ESS mengukur banyaknya informasi, sedangkan 2.000 hanya banyaknya baris. Bobot terkumpul di beberapa sampel karena proposal jauh dari posterior.'],
+      ['Sembilan sampel rusak dan harus dibuang', 'ESS tidak menghitung sampel rusak. Angkanya kecil karena hampir seluruh bobot dipegang oleh beberapa sampel.'],
+      ['Hasilnya tetap akurat karena 2.000 sampel sudah banyak', 'Banyaknya sampel tidak menolong jika hampir semuanya berbobot nol. Di lab, coba pusat −2 dan sd 0,6.']] },
+    { q: 'Posteriornya belum diketahui persis. Proposal seperti apa yang paling aman?', benar: 1, opsi: [
+      ['Sedikit lebih sempit daripada posterior', 'Ekor posterior jadi jarang terambil. Sekali terambil, bobotnya melonjak dan estimasinya terguncang.'],
+      ['Sedikit lebih lebar daripada posterior', 'Semua daerah penting terjangkau, dan sampel yang terbuang masih sedikit.'],
+      ['Selebar mungkin', 'Estimasinya masih benar, tetapi sebagian besar sampel jatuh di daerah yang hampir mustahil dan terbuang.']] },
+    { q: 'Sebuah sampel jatuh di daerah yang peluang posteriornya tinggi, tetapi jarang diusulkan. Berapa bobotnya?', benar: 2, opsi: [
+      ['Kecil, karena jarang muncul', 'Justru karena jarang muncul, ia harus mewakili nilai-nilai serupa yang tidak terambil.'],
+      ['Sama dengan sampel lain', 'Bobot hanya seragam jika proposal sama persis dengan posterior.'],
+      ['Besar', 'Bobot = posterior ÷ proposal. Yang dibagi besar, dan pembaginya kecil.']] },
+  ],
 },
-/* ---------------------------------------------------------------- 5 */
+/* ---------------------------------------------------------------- 6 */
 {
   id: 'laplace', grup: 'Menghitung langsung', nama: 'Aproksimasi Laplace', r: '05_laplace', tanya: 'Kapan posterior boleh diganti dengan kurva normal?',
   cerita: `<p>Pabrik garam memeriksa <b>20</b> kemasan dari tiap batch. Pada batch ini, <b>2</b> kemasan kurang berat. Ada ribuan batch per hari, sehingga proporsi cacat dan intervalnya harus dihitung sangat cepat, tanpa simulasi.</p><p>Insinyur mutu mengusulkan cara singkat: anggap posteriornya normal. Apakah aman?</p>`,
@@ -257,7 +408,6 @@ ESS      ← 1 / jumlah(w²)`,
   },
   angka: (S, R) => [[`${fmt(100 * R.ex[0], 1)}&nbsp;–&nbsp;${pct(R.ex[1])}`, 'interval 95% eksak'], [R.l ? `${fmt(100 * R.ci[0], 1)}&nbsp;–&nbsp;${pct(R.ci[1])}` : 'gagal', 'interval 95% Laplace', R.l && R.ci[0] >= 0 && R.ci[1] <= 1 ? null : ['no', 'Tidak masuk akal']], [R.l ? pct(R.bocor) : '–', 'peluang di luar 0–100%'], [R.l ? pct(R.tv) : '–', 'luas yang tidak tumpang tindih']],
   kata: (S, R) => !R.l ? 'Puncak posterior tepat di tepi (0% atau 100%), sehingga lengkungannya tidak bisa dipakai. Pindah ke skala logit.' : R.bocor > .005 ? `Kurva normal memberi peluang ${pct(R.bocor)} pada proporsi di luar 0–100%, yang mustahil. Skala logit menghilangkan masalah ini.` : R.tv > .08 ? 'Tidak ada peluang yang bocor, tetapi bentuknya masih berbeda karena posterior condong. Tambah n untuk mendekatkannya.' : 'Kedua kurva hampir berimpit. Dengan data sebanyak ini, Laplace cukup untuk keperluan sehari-hari.',
-  kunci: R => (R.l ? `interval ${pct(R.ci[0], 0)} – ${pct(R.ci[1], 0)}, selisih luas ${pct(R.tv, 0)}` : 'gagal, puncak di tepi'),
   grafik: [
     { judul: 'Posterior asli dan kurva penggantinya', full: true, baca: '<b>Sumbu&nbsp;X</b>: proporsi kemasan kurang berat. <b>Sumbu&nbsp;Y</b>: kepadatan peluang. Garis putus-putus di kiri angka 0 berarti aproksimasi memberi peluang pada proporsi negatif.',
       spec(S, R) { const hi = Math.min(1, R.ex[1] * 1.7 + .02), lo = -Math.min(.25, hi * .25); return { h: 330, x: { min: lo, max: hi, lab: 'θ, proporsi kemasan kurang berat', short: 'θ' }, y: { lab: 'Kepadatan peluang' }, layers: [{ t: 'line', c: 'post', sw: 3, fill: .12, name: 'Posterior eksak', p: line(x => betaPdf(x, R.A, R.B), 0, hi, 301) }, ...(R.l ? [{ t: 'line', dash: 1, name: 'Aproksimasi Laplace', p: line(R.d, lo, hi, 401) }] : []), { t: 'v', x: 0, label: 'batas 0%' }] }; } },
@@ -268,11 +418,12 @@ ESS      ← 1 / jumlah(w²)`,
         return { h: 250, x: { min: lo, max: hi, lab: R.th ? 'θ, proporsi kurang berat' : 'logit(θ)', short: R.th ? 'θ' : 'logit(θ)' }, y: { min: -8, max: .6, lab: 'Log posterior (relatif)' }, layers: [{ t: 'line', c: 'post', sw: 3, name: 'Log posterior', p: line(x => Math.max(-30, f(x) - f(m)), R.th ? Math.max(lo, 1e-4) : lo, R.th ? Math.min(hi, 1 - 1e-4) : hi) }, { t: 'line', dash: 1, name: 'Parabola pengganti', p: line(x => -.5 * ((x - m) / sd) ** 2, lo, hi) }] };
       } },
   ],
+  ukur: { bawah: ['batas bawah interval Laplace', R => R.ci[0], v => pct(v), dekat(.005)], beda: ['luas yang tidak tumpang tindih', R => R.tv, v => pct(v), dekat(.01)], interval: ['interval Laplace', R => R, R => (R.l ? `${pct(R.ci[0], 0)} sampai ${pct(R.ci[1], 0)}` : 'tidak bisa dihitung')] },
   efek: [
-    { ubah: 'Pindah ke skala logit', set: { skala: 'logit' }, kenapa: 'Logit bebas bergerak dari minus sampai plus tak hingga, sehingga interval tidak pernah keluar dari 0–100%.' },
-    { ubah: 'Tidak ada cacat: y = 0', set: { y: 0 }, kenapa: 'Pada skala θ, puncaknya di tepi dan tidak punya lengkungan. Di skala logit, metode ini tetap jalan.' },
-    { ubah: 'Data 10 kali lipat: 20 dari 200', set: { n: 200, y: 20 }, kenapa: 'Makin banyak data, posterior makin mendekati normal (teorema Bernstein–von Mises).' },
-    { ubah: 'Cacat 10 dari 20', set: { y: 10 }, kenapa: 'Posterior simetris di sekitar 50%, sehingga kurva normal cocok walaupun n kecil.' },
+    { ubah: 'Pindah ke skala logit', set: { skala: 'logit' }, lihat: ['bawah', 'beda'], kenapa: 'Logit bebas bergerak dari minus sampai plus tak hingga. Setelah dikembalikan ke proporsi, intervalnya tidak pernah keluar dari 0–100%.' },
+    { ubah: 'Tidak ada cacat: y = 0', set: { y: 0 }, lihat: ['interval'], soal: { q: R0 => `Interval Laplace sekarang ${pct(R0.ci[0], 0)} sampai ${pct(R0.ci[1], 0)}. Setelah diubah, intervalnya:`, opsi: ['Bergeser ke sekitar 0%', 'Tidak bisa dihitung', 'Hampir tetap'], benar: R => (R.l ? 0 : 1) }, kenapa: 'Pada skala θ, puncaknya di tepi dan tidak punya lengkungan yang bisa diukur. Di skala logit, metode ini tetap jalan.' },
+    { ubah: 'Data 10 kali lipat: 20 dari 200', set: { n: 200, y: 20 }, lihat: ['beda'], kenapa: 'Makin banyak data, posterior makin mendekati normal (teorema Bernstein–von Mises), sehingga kedua kurva makin berimpit.' },
+    { ubah: 'Cacat 10 dari 20', set: { y: 10 }, lihat: ['beda'], kenapa: 'Posterior simetris di sekitar 50%, sehingga kurva normal cocok walaupun n kecil.' },
   ],
   pseudo: `skala ← {skala};  data: {y} dari {n}
 
@@ -288,9 +439,22 @@ jika memakai skala logit: kembalikan interval ke skala θ`,
     return { langkah: [`Pada skala θ, puncaknya 2 ÷ 20 = 10% dan sd-nya √(0,1 × 0,9 ÷ 20) = ${fmt(R.l.sd, 3)}.`, `Intervalnya ${pct(R.ci[0])} sampai ${pct(R.ci[1])}. Batas bawahnya negatif, padahal proporsi tidak mungkin negatif.`, `Ulangi pada skala logit: puncak ${fmt(l.mode)}, sd ${fmt(l.sd)}. Setelah dikembalikan ke θ, intervalnya <b>${pct(c[0])} sampai ${pct(c[1])}</b>.`, `Bandingkan dengan interval eksak ${pct(R.ex[0])} sampai ${pct(R.ex[1])}. Skala logit masuk akal, tetapi sedikit bergeser ke atas.`],
       jawab: 'Cara cepat ini aman asalkan dihitung pada skala logit dan n tidak terlalu kecil. Pada skala proporsi langsung, hasilnya bisa mustahil.' };
   },
-  kuis: { q: 'Dari 20 kemasan, tidak ada yang cacat. Mengapa Laplace pada skala θ gagal?', opsi: ['Datanya terlalu sedikit untuk metode apa pun', 'Puncak posterior ada di tepi θ = 0, jadi tidak ada puncak berbentuk parabola', 'Karena prior harus selalu normal'], benar: 1, sebab: 'Laplace membutuhkan puncak di bagian dalam dengan turunan pertama nol. Pada skala logit, puncaknya kembali berada di dalam.' },
+  kuis: [
+    { q: 'Dari 20 kemasan, tidak ada yang cacat. Mengapa Laplace pada skala θ gagal?', benar: 1, opsi: [
+      ['Datanya terlalu sedikit untuk metode apa pun', 'Posterior eksaknya tetap bisa dihitung, yaitu Beta(1, 21). Yang gagal hanya parabolanya.'],
+      ['Puncak posteriornya tepat di tepi θ = 0', 'Laplace membutuhkan puncak di bagian dalam, tempat turunan pertamanya nol. Pada skala logit, puncaknya kembali berada di dalam.'],
+      ['Priornya tidak normal', 'Laplace tidak mensyaratkan prior normal. Yang didekati dengan kurva normal adalah posteriornya.']] },
+    { q: 'Interval Laplace sebuah proporsi ternyata −3% sampai 23%. Apa langkah terbaik?', benar: 2, opsi: [
+      ['Potong saja di 0%', 'Memotong hanya menutupi gejalanya. Bentuk kurvanya tetap keliru, termasuk batas atasnya.'],
+      ['Laporkan apa adanya', 'Proporsi negatif tidak mungkin terjadi, jadi pembaca laporan akan meragukan seluruh hasilnya.'],
+      ['Ulangi pada skala logit', 'Interval dari skala logit, setelah dikembalikan ke proporsi, selalu berada di antara 0% dan 100%.']] },
+    { q: 'Kapan aproksimasi Laplace paling bisa dipercaya?', benar: 0, opsi: [
+      ['Datanya banyak dan puncaknya jauh dari tepi', 'Dalam keadaan itu posterior hampir berbentuk normal, sehingga parabola cocok dengan log posteriornya.'],
+      ['Datanya sedikit, sehingga hitungannya ringan', 'Hitungannya ringan berapa pun datanya. Dengan data sedikit, posterior sering condong dan kurva normal meleset.'],
+      ['Posteriornya punya dua puncak', 'Laplace hanya menempel di satu puncak, sehingga puncak yang lain hilang dari hasilnya.']] },
+  ],
 },
-/* ---------------------------------------------------------------- 6 */
+/* ---------------------------------------------------------------- 7 */
 {
   id: 'metropolis', grup: 'MCMC', nama: 'Metropolis–Hastings', r: '06_metropolis', tanya: 'Bagaimana menjelajahi posterior hanya dengan membandingkan dua titik?',
   cerita: `<p>Puskesmas mencatat pengunjung selama tujuh jam: <b>4, 7, 3, 6, 5, 8, 4</b>. Loket kedua dibuka jika rata-rata sebenarnya melebihi <b>6 orang per jam</b>.</p><p>Tahun lalu rata-ratanya sekitar 4, dan kepala puskesmas menuangkannya sebagai prior lognormal. Kombinasi Poisson dan lognormal tidak punya rumus posterior yang rapi. Perlukah loket kedua?</p>`,
@@ -306,7 +470,6 @@ jika memakai skala logit: kembalikan interval ke skala θ`,
   hitung(S) { const r = metropolis(lpAntre, S.start, S.sd, S.t, rng(S.seed)), burn = Math.min(S.burn, S.t >> 1), keep = r.draws.slice(burn); return { ...r, burn, keep, rata: chainMean(keep), ess: keep.length > 20 ? essMean([keep]) : NaN, exact: EX.antre.mean, now: r.draws.at(-1) }; },
   angka: (S, R) => [[pct(R.accept, 0), 'usulan diterima', R.accept > .8 ? ['no', 'Langkah terlalu kecil'] : R.accept < .15 ? ['no', 'Langkah terlalu besar'] : ['ok', 'Wajar']], [nilaiEss(R.ess), `ESS dari ${fmt(R.keep.length, 0)} sampel`], [fmt(R.rata), 'rata-rata λ dari sampel'], [fmt(R.exact), 'rata-rata λ eksak']],
   kata: (S, R) => { const s = R.step; return `Iterasi ${fmt(S.t, 0)}: dari λ = ${fmt(s.from)} diusulkan λ = ${fmt(s.prop)}. ${s.prop <= 0 ? 'Rata-rata tidak mungkin negatif, jadi <b>ditolak</b>.' : s.ratio >= 1 ? 'Posterior di sana lebih tinggi, jadi langsung <b>diterima</b>.' : `Peluang diterima ${pct(s.ratio, 0)}, dan angka acaknya ${fmt(s.u)}, jadi <b>${s.ok ? 'diterima' : 'ditolak'}</b>.${s.ok ? '' : ' Posisi lama dicatat sekali lagi.'}`}`; },
-  kunci: R => `diterima ${pct(R.accept, 0)}, ESS ${nilaiEss(R.ess)}, rata-rata ${fmt(R.rata)}`,
   grafik: [
     { judul: 'Tempat yang sudah dikunjungi dibanding posterior sebenarnya', full: true, baca: '<b>Sumbu&nbsp;X</b>: λ, rata-rata pengunjung per jam. <b>Sumbu&nbsp;Y</b>: kepadatan peluang. Kurva usulan hanya menunjukkan bentuk dan lebarnya; tingginya tidak berskala.',
       spec(S, R) {
@@ -317,11 +480,12 @@ jika memakai skala logit: kembalikan interval ke skala θ`,
       spec(S, R) { const hi = Math.max(10, S.start * 1.05, ...R.draws); return { h: 250, x: { min: 0, max: Math.max(10, S.t), lab: 'Iterasi ke-', short: 'Iterasi' }, y: { min: 0, max: hi, lab: 'λ, pengunjung per jam' }, layers: [{ t: 'line', sw: S.t > 800 ? 1 : 1.6, name: 'Nilai λ', p: [[0, S.start], ...R.draws.map((v, i) => [i + 1, v])] }, { t: 'line', c: 'post', dash: 1, name: 'Rata-rata eksak', p: [[0, R.exact], [Math.max(10, S.t), R.exact]] }, ...(R.burn ? [{ t: 'v', x: R.burn, label: 'akhir pemanasan' }] : [])] }; } },
     { ...acfChart(R => (R.keep.length > 45 ? R.keep : R.draws), 'Autokorelasi λ'), full: true },
   ],
+  ukur: { terima: ['usulan yang diterima', R => R.accept, v => pct(v, 0), dekat(.05)], ess: ['ESS', R => R.ess, nilaiEss, sekitar(.2)], rata: ['rata-rata λ dari sampel', R => R.rata, v => fmt(v), dekat(.15)] },
   efek: [
-    { ubah: 'Langkah sangat kecil: sd = 0,1', set: { sd: 0.1 }, kenapa: 'Hampir semua usulan diterima, tetapi rantai hanya merayap. Penerimaan tinggi bukan tanda bagus.' },
-    { ubah: 'Langkah sangat besar: sd = 15', set: { sd: 15 }, kenapa: 'Usulan sering jatuh di daerah berpeluang nyaris nol, sehingga rantai diam di tempat. Jejaknya tampak bertangga.' },
-    { ubah: 'Mulai jauh, tanpa pemanasan, langkah kecil', set: { start: 20, burn: 0, sd: 0.2 }, kenapa: 'Perjalanan dari titik awal ikut dihitung sebagai sampel dan menarik rata-rata ke atas.' },
-    { ubah: 'Baru 100 iterasi', set: { t: 100, burn: 20 }, kenapa: 'Histogram masih kasar. Aturan mainnya benar, hanya belum cukup lama.' },
+    { ubah: 'Langkah sangat kecil: sd = 0,1', set: { sd: 0.1 }, lihat: ['terima', 'ess'], kenapa: 'Usulan yang dekat hampir selalu diterima, tetapi rantai hanya merayap dan ESS-nya jatuh. Penerimaan tinggi bukan tanda bagus.' },
+    { ubah: 'Langkah sangat besar: sd = 15', set: { sd: 15 }, lihat: ['ess', 'terima'], kenapa: 'Usulan sering jatuh di daerah berpeluang nyaris nol, sehingga rantai diam di tempat. Jejaknya tampak bertangga.' },
+    { ubah: 'Mulai jauh, tanpa pemanasan, langkah kecil', set: { start: 20, burn: 0, sd: 0.2 }, lihat: ['rata'], kenapa: R => `Perjalanan dari titik awal ikut dihitung sebagai sampel dan menarik rata-rata ke atas. Eksaknya ${fmt(R.exact)}.` },
+    { ubah: 'Baru 100 iterasi', set: { t: 100, burn: 20 }, lihat: ['ess'], kenapa: 'Histogramnya masih kasar. Aturan mainnya benar, hanya belum cukup lama.' },
   ],
   pseudo: `λ ← {start}                                  # titik awal
 
@@ -340,9 +504,22 @@ buang {burn} sampel pertama`,
     return { langkah: ['Tulis log posterior: jumlah log Poisson dari tujuh data, ditambah log lognormal(log 4; 0,5). Jika λ ≤ 0, isi dengan minus tak hingga.', 'Coba beberapa lebar langkah. Pada keluaran R, sd = 2 menghasilkan penerimaan 43% dan ESS terbesar. Untuk satu parameter, penerimaan sekitar 44% mendekati optimal; untuk banyak parameter, sekitar 23%.', `Jalankan 20.000 iterasi dan buang 1.000 pertama. Rata-rata posteriornya mendekati nilai eksak <b>${fmt(e.mean)}</b>, dengan interval 95% dari ${fmt(e.quantile(.025))} sampai ${fmt(e.quantile(.975))}.`, `Hitung proporsi sampel di atas 6: sekitar <b>${pct(p6, 0)}</b>.`],
       jawab: `Peluang rata-rata pengunjung melebihi 6 orang per jam hanya ${pct(p6, 0)}. Loket kedua belum perlu dibuka.` };
   },
-  kuis: { q: 'Sebuah rantai Metropolis menerima 95% usulan. Apakah itu pertanda baik?', opsi: ['Ya, makin tinggi makin baik', 'Belum tentu; langkahnya mungkin terlalu kecil sehingga rantai merayap', 'Tidak, artinya posteriornya salah'], benar: 1, sebab: 'Langkah kecil hampir selalu diterima karena tinggi posterior nyaris sama. Lihat ESS dan autokorelasinya, bukan hanya tingkat penerimaan.' },
+  kuis: [
+    { q: 'Sebuah rantai Metropolis menerima 95% usulan. Apakah itu pertanda baik?', benar: 1, opsi: [
+      ['Ya, makin tinggi makin baik', 'Penerimaan tinggi mudah didapat dengan langkah yang sangat kecil, padahal rantainya hampir tidak bergerak.'],
+      ['Belum tentu, langkahnya mungkin terlalu kecil', 'Langkah kecil hampir selalu diterima karena tinggi posterior nyaris sama. Lihat ESS dan autokorelasinya juga, jangan hanya tingkat penerimaan.'],
+      ['Tidak, artinya posteriornya salah', 'Tingkat penerimaan menilai lebar langkah. Posteriornya sendiri tidak dinilai di sini.']] },
+    { q: 'Sebuah usulan ditolak. Apa yang dicatat pada iterasi itu?', benar: 0, opsi: [
+      ['Posisi lama, sekali lagi', 'Tinggal lebih lama di daerah berpeluang tinggi itulah yang membuat sampelnya mewakili posterior.'],
+      ['Tidak ada, iterasinya dilewati', 'Jika penolakan tidak dicatat, daerah berpeluang tinggi tampak lebih jarang dikunjungi daripada seharusnya.'],
+      ['Usulan yang ditolak itu', 'Titik itu tidak pernah dikunjungi, jadi tidak boleh ikut dihitung.']] },
+    { q: 'Mengapa Metropolis tidak perlu menghitung P(data), pembagi dalam teorema Bayes?', benar: 2, opsi: [
+      ['Karena nilainya selalu 1', 'P(data) jarang bernilai 1. Justru bagian inilah yang biasanya paling sulit dihitung.'],
+      ['Karena sudah termasuk dalam prior', 'Prior ditulis sebelum data ada, jadi tidak memuat P(data).'],
+      ['Karena hilang ketika dua posterior dibandingkan', 'Kedua posterior punya pembagi yang sama. Dalam rasio, pembagi itu saling menghapus.']] },
+  ],
 },
-/* ---------------------------------------------------------------- 7 */
+/* ---------------------------------------------------------------- 8 */
 {
   id: 'gibbs', grup: 'MCMC', nama: 'Gibbs sampling', r: '07_gibbs', tanya: 'Bagaimana jika parameter disampel bergiliran, satu per satu?',
   cerita: `<p>Penyuluh pertanian mencoba delapan dosis pupuk, dari <b>20 sampai 55 kg</b> per petak, lalu mencatat hasil panen dalam kuintal per hektare. Ia ingin tahu berapa tambahan hasil untuk setiap tambahan 1 kg pupuk.</p><p>Modelnya garis lurus: hasil = α + β × pupuk + galat. Ada dua parameter yang belum diketahui. Setelah dicoba, rantainya bergerak lambat sekali. Mengapa?</p>`,
@@ -358,7 +535,6 @@ buang {burn} sampel pertama`,
   hitung(S) { const x = K.pupuk.map(v => v - S.c * mean(K.pupuk)), r = gibbsRegression(K.hasil, x, S.sigma, S.t, S.b0, rng(S.seed)), burn = Math.min(50, Math.floor(S.t / 4)), keep = r.b.slice(burn); return { ...r, burn, keep, ex: regressionPosterior(K.hasil, x, S.sigma), rata: mean(keep), ess: keep.length > 20 ? essMean([keep]) : NaN, shift: S.c * mean(K.pupuk) }; },
   angka: (S, R) => [[fmt(R.ex.rho), 'korelasi α dan β dalam posterior', Math.abs(R.ex.rho) > .8 ? ['no', 'Lorong sempit'] : ['ok', 'Mudah dijelajahi']], [nilaiEss(R.ess), `ESS β dari ${fmt(R.keep.length, 0)} sampel`], [fmt(R.rata, 3), 'rata-rata β dari sampel'], [fmt(R.ex.b, 3), 'rata-rata β eksak']],
   kata: (S, R) => `Setiap langkah mewarisi ${pct(R.ex.rho ** 2, 0)} dari simpangan β sebelumnya (kuadrat korelasi). ${Math.abs(R.ex.rho) > .8 ? 'Rantai perlu banyak iterasi untuk menyusuri lorong dari ujung ke ujung.' : Math.abs(R.ex.rho) < .1 ? 'Kedua parameter praktis bebas, sehingga tiap sampel hampir sepenuhnya baru.' : 'Geser pemusatan ke 1 untuk menghilangkan sisa korelasinya.'}`,
-  kunci: R => `korelasi ${fmt(R.ex.rho)}, ESS β ${nilaiEss(R.ess)}`,
   grafik: [
     { judul: 'Langkah bergantian di bidang α dan β', full: true, baca: (S, R) => `<b>Sumbu&nbsp;X</b>: α, hasil panen saat pupuk = ${fmt(R.shift, 1)} kg. <b>Sumbu&nbsp;Y</b>: β, tambahan hasil per 1 kg pupuk. Elips biru memuat 50% dan 95% posterior. Garis menunjukkan 40 langkah pertama.`,
       spec(S, R) {
@@ -372,11 +548,12 @@ buang {burn} sampel pertama`,
       spec: (S, R) => { const lo = Math.min(...R.b, R.ex.b - 3.5 * R.ex.sb), hi = Math.max(...R.b, R.ex.b + 3.5 * R.ex.sb); return { h: 250, x: { min: 0, max: Math.max(10, S.t), lab: 'Iterasi ke-', short: 'Iterasi' }, y: { min: lo, max: hi, lab: 'β, hasil per kg pupuk' }, layers: [{ t: 'line', sw: 1.3, name: 'Nilai β', p: R.b.map((v, i) => [i + 1, v]) }, { t: 'line', c: 'post', dash: 1, name: 'Rata-rata eksak', p: [[0, R.ex.b], [Math.max(10, S.t), R.ex.b]] }] }; } },
     acfChart(R => R.keep.length > 45 ? R.keep : R.b, 'Autokorelasi β'),
   ],
+  ukur: { ess: ['ESS β', R => R.ess, nilaiEss, sekitar(.2)], rho: ['korelasi α dan β', R => R.ex.rho, v => fmt(v), dekat(.02)], rata: ['rata-rata β dari sampel', R => R.rata, v => fmt(v, 3), dekat(.01)] },
   efek: [
-    { ubah: 'Pupuk dikurangi rata-ratanya (pemusatan = 1)', set: { c: 1 }, kenapa: 'α kini berarti hasil pada dosis rata-rata, tepat di tengah data, dan tidak lagi berkorelasi dengan β. β tetap sama maknanya.' },
-    { ubah: 'Galat lebih besar: σ = 8', set: { sigma: 8 }, kenapa: 'Posterior melebar ke segala arah, tetapi bentuk miringnya sama. Korelasi ditentukan oleh letak data pupuk, bukan σ.' },
-    { ubah: 'Mulai dari β = 1,5', set: { b0: 1.5 }, kenapa: 'Rantai harus menyusuri lorong lebih jauh. Iterasi awal perlu dibuang lebih banyak.' },
-    { ubah: 'Hanya 30 iterasi', set: { t: 30 }, kenapa: 'Pada lorong sempit, 30 iterasi belum menjangkau seluruh elips. Rata-ratanya belum dapat dipercaya.' },
+    { ubah: 'Pupuk dikurangi rata-ratanya (pemusatan = 1)', set: { c: 1 }, lihat: ['ess', 'rho'], kenapa: 'α kini berarti hasil pada dosis rata-rata, tepat di tengah data, dan tidak lagi berkorelasi dengan β. Makna β tetap sama.' },
+    { ubah: 'Galat lebih besar: σ = 8', set: { sigma: 8 }, lihat: ['rho'], kenapa: 'Posterior melebar ke segala arah, tetapi bentuk miringnya sama. Korelasi ditentukan oleh letak data pupuk, bukan σ.' },
+    { ubah: 'Mulai dari β = 1,5', set: { b0: 1.5 }, lihat: ['rata'], kenapa: R => `Rantai memang mulai jauh dari posterior, tetapi perjalanan itu selesai dalam ${R.burn} iterasi pertama, yang sudah dibuang sebagai pemanasan. Jika ikut dihitung, rata-ratanya menjadi ${fmt(mean(R.b), 3)}.` },
+    { ubah: 'Hanya 30 iterasi', set: { t: 30 }, lihat: ['ess'], kenapa: 'Pada lorong sempit, 30 iterasi belum menjangkau seluruh elips. Rata-ratanya belum dapat dipercaya.' },
   ],
   pseudo: `x ← pupuk − {c} × rata-rata(pupuk)
 β ← {b0}
@@ -391,9 +568,22 @@ ulangi {t} kali:
     return { langkah: [`Dengan pupuk apa adanya, korelasi α dan β adalah ${fmt(e.rho)}. Pada keluaran R, 3.500 iterasi hanya setara 89 sampel bebas.`, 'Kurangi pupuk dengan rata-ratanya (37,5 kg). Modelnya sama, hanya makna α yang berubah. Korelasinya menjadi nol, dan ESS naik ke sekitar 3.558.', `Rata-rata posterior β adalah <b>${fmt(e.b, 3)}</b>, dengan interval 95% dari ${fmt(lo)} sampai ${fmt(hi)}.`, 'Periksa dengan <code>lm()</code>: koefisiennya sama, sesuai harapan untuk prior datar.'],
       jawab: `Tiap tambahan 1 kg pupuk menambah sekitar ${fmt(e.b)} kuintal per hektare, dengan kisaran ${fmt(lo)} sampai ${fmt(hi)}, berlaku untuk dosis 20–55 kg. Rantai yang lambat disebabkan oleh parameterisasi, bukan oleh datanya.` };
   },
-  kuis: { q: 'Korelasi α dan β dalam posterior −0,96, dan Gibbs berjalan sangat lambat. Perbaikan termurah apa yang dicoba lebih dulu?', opsi: ['Memusatkan variabel x', 'Menambah iterasi 100 kali lipat', 'Menghapus α dari model'], benar: 0, sebab: 'Memusatkan x menghilangkan korelasi tanpa mengubah model. Menambah iterasi juga bisa, tetapi jauh lebih mahal.' },
+  kuis: [
+    { q: 'Korelasi α dan β dalam posterior −0,96, dan Gibbs berjalan sangat lambat. Perbaikan termurah apa yang dicoba lebih dulu?', benar: 0, opsi: [
+      ['Memusatkan variabel x', 'Memusatkan x menghilangkan korelasinya tanpa mengubah model.'],
+      ['Menambah iterasi 100 kali lipat', 'Ini bisa menolong, tetapi mahal. Penyebab lambatnya, yaitu korelasi, tetap ada.'],
+      ['Menghapus α dari model', 'Tanpa α, garisnya dipaksa lewat titik nol. Modelnya menjadi lain, dan β ikut berubah.']] },
+    { q: 'Apa yang harus tersedia supaya Gibbs sampling bisa dipakai?', benar: 1, opsi: [
+      ['Gradien log posterior', 'Gradien dibutuhkan oleh HMC. Gibbs tidak memakainya.'],
+      ['Distribusi bersyarat tiap parameter', 'Gibbs mengambil satu parameter dengan yang lain ditahan. Distribusi bersyarat itulah yang harus mudah diambil sampelnya.'],
+      ['Proposal yang lebih lebar daripada posterior', 'Itu saran untuk importance sampling. Gibbs tidak memakai proposal.']] },
+    { q: 'Berapa banyak langkah Gibbs yang ditolak?', benar: 2, opsi: [
+      ['Sekitar separuhnya', 'Penolakan seperti itu ada pada Metropolis, yang usulannya bisa salah tempat.'],
+      ['Tergantung lebar langkahnya', 'Gibbs tidak punya lebar langkah yang harus disetel. Tiap nilai baru diambil langsung dari distribusi bersyaratnya.'],
+      ['Tidak ada', 'Nilai baru berasal dari distribusi bersyarat yang tepat, jadi tidak ada yang perlu ditolak. Kelemahannya lain: geraknya bisa sangat pendek.']] },
+  ],
 },
-/* ---------------------------------------------------------------- 8 */
+/* ---------------------------------------------------------------- 9 */
 {
   id: 'hmc', grup: 'MCMC', nama: 'Hamiltonian Monte Carlo', r: '08_hmc', tanya: 'Bagaimana Stan bisa melompat jauh tanpa sering ditolak?',
   cerita: `<p>Laboratorium menguji pestisida pada empat dosis, masing-masing pada 5 serangga. Yang mati berturut-turut <b>0, 1, 3, dan 5</b> ekor. Petani ingin tahu dosis yang mematikan separuh hama, atau LD50.</p><p>Modelnya regresi logistik dengan dua parameter. Posteriornya miring dan condong, sehingga langkah acak seperti Metropolis kurang efisien. <small>Angka uji ini berasal dari Racine dkk. (1986), contoh klasik dalam buku <i>Bayesian Data Analysis</i>; ceritanya disesuaikan.</small></p>`,
@@ -408,7 +598,6 @@ ulangi {t} kali:
   hitung(S) { const r = hmc(lpHama, gradHama, [0, 5], S.eps, S.L, S.t, rng(S.seed)), b = r.draws.slice(Math.min(50, S.t >> 2)).map(d => d[1]); return { ...r, bs: b, rata: mean(b), ess: b.length > 20 ? essMean([b]) : NaN, len: S.eps * S.L, grad: S.L * S.t }; },
   angka: (S, R) => [[pct(R.accept, 0), 'lintasan diterima', R.accept < .5 ? ['no', 'ε terlalu besar'] : ['ok', 'Wajar']], [nilaiEss(R.ess), `ESS β dari ${fmt(R.bs.length, 0)} sampel`, R.ess > R.bs.length ? ['ok', 'Lebih efisien dari sampel bebas'] : null], [Number.isFinite(R.ess) ? fmt(1000 * R.ess / R.grad, 1) : '–', 'ESS per 1.000 hitungan gradien'], [`${fmt(R.rata)} / ${fmt(HAMA.b)}`, 'rata-rata β: sampel / eksak']],
   kata: (S, R) => { const d = R.last.dh.at(-1), big = !Number.isFinite(d) || d > 1000; return `Iterasi ${fmt(S.t, 0)}: ${fmt(S.L, 0)} langkah sepanjang total ${fmt(R.len, 1)}. ${big ? 'Hitungan lintasan meledak (<i>divergen</i>), jadi <b>ditolak</b>. Perkecil ε.' : `Energi berubah ${fmt(d)}, sehingga peluang diterima ${pct(R.last.ratio, 0)} dan lintasan ini <b>${R.last.ok ? 'diterima' : 'ditolak'}</b>.`} ${!big && R.len < 1.5 ? 'Lintasannya pendek, sehingga geraknya mirip langkah acak.' : ''}`; },
-  kunci: R => `diterima ${pct(R.accept, 0)}, ESS β ${nilaiEss(R.ess)}, ESS per 1.000 gradien ${Number.isFinite(R.ess) ? fmt(1000 * R.ess / R.grad, 1) : '–'}`,
   grafik: [
     { judul: 'Lintasan bola di atas posterior', full: true, baca: '<b>Sumbu&nbsp;X</b>: α, logit peluang mati pada log dosis 0. <b>Sumbu&nbsp;Y</b>: β, seberapa cepat kematian naik terhadap log dosis. Garis biru melingkupi 50% dan 95% posterior; daerah yang lebih biru berarti lebih mungkin.',
       spec: (S, R) => ({ h: 400, x: { min: -3, max: 5, lab: 'α, intersep (logit)' }, y: { min: -6, max: 30, lab: 'β, kemiringan terhadap log dosis' }, tip: (x, y) => [['α', fmt(x)], ['β', fmt(y, 1)]], table: () => ({ head: ['Langkah', 'α', 'β', 'H − H awal'], rows: R.last.path.map((p, i) => [i, fmt(p[0]), fmt(p[1]), fmt(R.last.dh[i])]) }),
@@ -418,11 +607,12 @@ ulangi {t} kali:
     { judul: 'Jejak β', baca: '<b>Sumbu&nbsp;X</b>: iterasi ke berapa. <b>Sumbu&nbsp;Y</b>: nilai β. Bandingkan dengan jejak Metropolis: di sini lompatannya jauh.',
       spec: (S, R) => ({ h: 250, x: { min: 0, max: Math.max(10, S.t), lab: 'Iterasi ke-', short: 'Iterasi' }, y: { min: -6, max: 30, lab: 'β, kemiringan' }, layers: [{ t: 'line', sw: 1.2, name: 'Nilai β', p: R.draws.map((d, i) => [i + 1, d[1]]) }, { t: 'line', c: 'post', dash: 1, name: 'Rata-rata eksak', p: [[0, HAMA.b], [Math.max(10, S.t), HAMA.b]] }] }) },
   ],
+  ukur: { terima: ['lintasan yang diterima', R => R.accept, v => pct(v, 0), dekat(.05)], ess: ['ESS β', R => R.ess, nilaiEss, sekitar(.2)], hemat: ['ESS per 1.000 hitungan gradien', R => 1000 * R.ess / R.grad, v => fmt(v, 1)] },
   efek: [
-    { ubah: 'Langkah terlalu besar: ε = 2,5', set: { eps: 2.5 }, kenapa: 'Hitungan lintasan tidak stabil dan energinya melonjak, sehingga hampir semua ditolak.' },
-    { ubah: 'Langkah sangat halus: ε = 0,05', set: { eps: 0.05 }, kenapa: 'Hampir selalu diterima, tetapi dengan L yang sama bola baru bergerak sedikit. Perlu L jauh lebih besar.' },
-    { ubah: 'Hanya satu langkah: L = 1', set: { L: 1 }, kenapa: 'HMC kehilangan keunggulannya dan kembali menyerupai langkah acak yang dibantu gradien.' },
-    { ubah: 'Lintasan terlalu panjang: L = 60', set: { L: 60 }, kenapa: 'Bola berbalik dan mengulang jalan yang sama. Gradien terbuang percuma. NUTS, algoritma bawaan Stan, berhenti otomatis sebelum berbalik.' },
+    { ubah: 'Langkah terlalu besar: ε = 2,5', set: { eps: 2.5 }, lihat: ['terima'], kenapa: 'Hitungan lintasan tidak stabil dan energinya melonjak, sehingga hampir semua ditolak.' },
+    { ubah: 'Langkah sangat halus: ε = 0,05', set: { eps: 0.05 }, lihat: ['ess', 'terima'], kenapa: 'Hampir selalu diterima, tetapi dengan L yang sama bola baru bergerak sedikit. Perlu L jauh lebih besar.' },
+    { ubah: 'Hanya satu langkah: L = 1', set: { L: 1 }, lihat: ['ess'], kenapa: 'HMC kehilangan keunggulannya dan kembali menyerupai langkah acak yang dibantu gradien.' },
+    { ubah: 'Lintasan terlalu panjang: L = 60', set: { L: 60 }, lihat: ['ess', 'hemat'], kenapa: 'Bola berbalik dan mengulang jalan yang sama, sehingga kerja lima kali lipat tidak menambah informasi. NUTS, algoritma bawaan Stan, berhenti otomatis sebelum berbalik.' },
   ],
   pseudo: `q ← posisi awal (α, β)
 
@@ -439,9 +629,22 @@ ulangi {t} kali:
   catatan: 'Stan menyetel ε dan skala tiap parameter selama pemanasan, lalu NUTS menentukan panjang lintasan. Dalam praktik Anda cukup menulis modelnya.',
   solusi: () => ({ langkah: ['Tulis log posterior dan gradiennya. Prior: α ~ Normal(0; 2) dan β ~ Normal(0; 10).', 'Jalankan HMC dengan ε = 0,6 dan L = 12. Pada keluaran R, 95% lintasan diterima.', 'LD50 adalah dosis saat peluang mati 50%, yaitu saat α + β × log dosis = 0. Maka log LD50 = −α ÷ β, dihitung untuk tiap sampel.', 'Rata-rata log LD50 sekitar <b>−0,08</b> dengan simpangan 0,11. Model yang sama di Stan memberi −0,09, selisih yang wajar untuk galat Monte Carlo.'],
     jawab: `Dosis yang mematikan separuh hama sekitar exp(−0,08) ≈ ${fmt(Math.exp(-.084))} satuan dosis. Ketidakpastiannya masih lumayan karena hanya 20 serangga yang diuji.` }),
-  kuis: { q: 'Hampir semua lintasan HMC ditolak dan galat energinya melonjak. Apa yang harus diubah?', opsi: ['Memperbesar L', 'Memperkecil ε', 'Menambah iterasi'], benar: 1, sebab: 'Lonjakan energi berarti langkah hitungnya terlalu kasar. Di Stan, padanannya adalah menaikkan adapt_delta, yang membuat ε lebih kecil.' },
+  kuis: [
+    { q: 'Hampir semua lintasan HMC ditolak dan galat energinya melonjak. Apa yang harus diubah?', benar: 1, opsi: [
+      ['Memperbesar L', 'Tiap langkahnya tetap kasar, sehingga menambah jumlah langkah tidak memperbaiki hitungannya.'],
+      ['Memperkecil ε', 'Lonjakan energi berarti langkah hitungnya terlalu kasar. Di Stan, padanannya adalah menaikkan <code>adapt_delta</code>, yang membuat ε lebih kecil.'],
+      ['Menambah iterasi', 'Iterasi tambahan memakai langkah yang sama kasarnya, jadi tetap ditolak.']] },
+    { q: 'Mengapa usulan HMC bisa jauh tetapi jarang ditolak?', benar: 0, opsi: [
+      ['Usulannya mengikuti kemiringan posterior', 'Gradien mengarahkan lintasan, sehingga ujungnya tetap berada di daerah berpeluang tinggi.'],
+      ['Syarat terimanya lebih longgar', 'Syaratnya sejenis dengan Metropolis: membandingkan keadaan awal dan akhir. Yang berbeda adalah cara membuat usulannya.'],
+      ['Pemanasannya lebih lama', 'Pemanasan membantu menyetel ε. Lompatan yang jauh berasal dari lintasan yang dipandu gradien.']] },
+    { q: 'Stan melaporkan beberapa <i>divergent transitions</i> setelah pemanasan. Apa artinya?', benar: 2, opsi: [
+      ['Hasilnya aman selama R-hat di bawah 1,01', 'R-hat membandingkan rantai satu sama lain. Daerah yang terlewat oleh semua rantai tidak terlihat di sana.'],
+      ['Iterasinya kurang banyak', 'Sebabnya adalah langkah yang terlalu kasar untuk lekuk posterior, dan itu tidak berubah jika iterasinya ditambah.'],
+      ['Sebagian posterior mungkin tidak terjelajahi', 'Naikkan <code>adapt_delta</code> dulu. Jika masih muncul, ubah parameterisasi modelnya.']] },
+  ],
 },
-/* ---------------------------------------------------------------- 9 */
+/* ---------------------------------------------------------------- 10 */
 {
   id: 'diagnostik', grup: 'MCMC', nama: 'Diagnostik: R-hat dan ESS', r: '09_diagnostik', tanya: 'Bagaimana tahu rantai MCMC sudah layak dipercaya?',
   cerita: `<p>Satu karung beras ditimbang dengan dua timbangan. Yang pertama menunjukkan <b>43 kg</b>, yang kedua <b>57 kg</b>. Masing-masing biasanya akurat sampai sekitar 1 kg, tetapi ada kemungkinan kecil salah satunya rusak, dan tidak diketahui yang mana.</p><p>Posteriornya punya dua puncak. Seorang analis menjalankan MCMC dan melaporkan “beratnya pasti 57 kg, rantainya stabil”. Bagaimana memeriksa klaim itu?</p>`,
@@ -459,18 +662,18 @@ ulangi {t} kali:
   },
   angka: (S, R) => [[fmt(R.rhat, R.rhat < 1.1 ? 3 : 2), 'R-hat, target di bawah 1,01', R.rhat < 1.01 ? ['ok', 'Lolos'] : ['no', 'Belum lolos']], [nilaiEss(R.ess), 'ESS, target di atas 400', R.ess > 400 ? ['ok', 'Lolos'] : ['no', 'Belum lolos']], [pct(R.p, 0), 'P(berat > 50 kg) dari sampel'], ['50%', 'P(berat > 50 kg) eksak']],
   kata: (S, R) => S.d < 4 ? 'Kedua timbangan hampir sepakat, sehingga posterior hanya punya satu puncak dan mudah dijelajahi.' : Math.abs(R.p - .5) > .3 ? (R.rhat < 1.06 ? `<b>Ini jebakan.</b> R-hat ${fmt(R.rhat, 3)} tampak baik karena semua rantai sepakat, tetapi mereka hanya melihat satu puncak. Peluang ${pct(R.p, 0)} itu salah.` : 'Sebagian rantai belum pernah menyeberang ke puncak lain.') : R.rhat > 1.05 ? 'Rantai terjebak di puncak yang berbeda. R-hat yang besar menangkap perselisihan ini. Perhatikan P(berat > 50 kg): bisa saja kebetulan benar, tetapi hanya karena titik awalnya terbagi rata.' : 'Setiap rantai berpindah di antara kedua puncak, dan hasilnya mendekati nilai eksak.',
-  kunci: R => `R-hat ${fmt(R.rhat)}, ESS ${nilaiEss(R.ess)}, P(> 50 kg) ${pct(R.p, 0)}`,
   grafik: [
     { judul: 'Jejak empat rantai', full: true, baca: '<b>Sumbu&nbsp;X</b>: iterasi ke berapa. <b>Sumbu&nbsp;Y</b>: berat karung menurut rantai itu, dalam kg. Skala keempat gambar sama. Rantai yang sepakat akan tampak serupa. Garis tegak menandai akhir pemanasan.',
       spec: (S, R) => R.all.map((c, i) => ({ h: 185, title: `Rantai ${i + 1}`, x: { min: 0, max: S.t, lab: 'Iterasi ke-', short: 'Iterasi' }, y: { min: 30, max: 70, lab: 'Berat (kg)' }, layers: [{ t: 'line', sw: 1, name: 'Nilai berat tiap rantai', p: [[0, R.st[i]], ...c.map((v, k) => [k + 1, v])] }, { t: 'v', x: S.t / 2 }, { t: 'line', p: [[0, 66]], sw: 0, label: `Rantai ${i + 1}`, right: 1, at: [0, 64] }] })) },
     { judul: 'Gabungan sampel dibanding posterior sebenarnya', full: true, baca: '<b>Sumbu&nbsp;X</b>: berat karung dalam kg. <b>Sumbu&nbsp;Y</b>: kepadatan peluang. Batang harus menutupi kedua puncak dengan tinggi yang sama.',
       spec: (S, R) => { const b = histogram(R.flat, 30, 70, 80); return { h: 280, x: { min: 30, max: 70, lab: 'Berat karung (kg)', short: 'Berat' }, y: { lab: 'Kepadatan peluang' }, layers: [{ t: 'bars', name: 'Sampel keempat rantai', b }, { t: 'line', c: 'post', sw: 3, name: 'Posterior eksak', p: R.ex.points.filter((p, i) => i % 4 === 0 && p[0] >= 30 && p[0] <= 70) }] }; } },
   ],
+  ukur: { rhat: ['R-hat', R => R.rhat, v => fmt(v, v < 1.1 ? 3 : 2), dekat(.02)], ess: ['ESS', R => R.ess, nilaiEss, sekitar(.2)], p: ['P(berat > 50 kg) dari sampel', R => R.p, v => pct(v, 0)] },
   efek: [
-    { ubah: 'Semua rantai mulai di kanan', set: { awal: 'sama' }, kenapa: 'R-hat dan ESS sama-sama lolos, padahal jawabannya salah: semua rantai terjebak di puncak yang sama. Diagnostik hanya bisa mendeteksi masalah jika titik awalnya menyebar.' },
-    { ubah: 'Langkah besar: sd = 14', set: { sd: 14 }, kenapa: 'Usulan bisa langsung melompat dari satu puncak ke puncak lain. Banyak yang ditolak, tetapi keempat rantai akhirnya sepakat.' },
-    { ubah: 'Selisih timbangan hanya 2 kg', set: { d: 2, sd: 3 }, kenapa: 'Kedua puncak menyatu. Masalahnya hilang karena bentuk posteriornya kini sederhana.' },
-    { ubah: 'Iterasi dua kali lipat', set: { t: 8000 }, kenapa: 'Tidak banyak menolong. Perpindahan antarpuncak terlalu jarang, sehingga yang perlu diubah adalah langkahnya atau modelnya.' },
+    { ubah: 'Semua rantai mulai di kanan', set: { awal: 'sama' }, lihat: ['rhat', 'p'], kenapa: 'R-hat dan ESS sama-sama lolos, padahal jawabannya salah: semua rantai terjebak di puncak yang sama. Diagnostik hanya bisa mendeteksi masalah jika titik awalnya menyebar.' },
+    { ubah: 'Langkah besar: sd = 14', set: { sd: 14 }, lihat: ['ess', 'rhat'], kenapa: 'Usulan bisa langsung melompat dari satu puncak ke puncak lain. Banyak yang ditolak, tetapi keempat rantai akhirnya sepakat.' },
+    { ubah: 'Selisih timbangan hanya 2 kg', set: { d: 2 }, lihat: ['rhat', 'ess'], kenapa: 'Kedua puncak menyatu. Masalahnya hilang karena bentuk posteriornya kini sederhana.' },
+    { ubah: 'Iterasi dua kali lipat', set: { t: 8000 }, lihat: ['ess', 'rhat'], kenapa: 'Perpindahan antarpuncak terlalu jarang, sehingga menunggu lebih lama tidak banyak menolong. Yang perlu diubah adalah langkahnya atau modelnya.' },
   ],
   pseudo: `jalankan 4 rantai dari titik awal berbeda, masing-masing {t} iterasi, sd usulan {sd}
 buang separuh awal, lalu belah tiap rantai menjadi dua
@@ -483,16 +686,29 @@ ESS ← total sampel / (1 + 2 × jumlah autokorelasi)
 
 jika R-hat ≥ 1,01 atau ESS < 400:
     jangan pakai hasilnya dulu; periksa jejak, langkah, dan modelnya`,
-  catatan: 'Versi lengkap dalam package posterior lebih dulu mengubah sampel menjadi peringkat yang dinormalkan, supaya tahan terhadap nilai ekstrem. Pseudocode di atas menunjukkan intinya.',
+  catatan: 'Versi lengkap dalam package <code>posterior</code> lebih dulu mengubah sampel menjadi peringkat yang dinormalkan, supaya tahan terhadap nilai ekstrem. Pseudocode di atas menunjukkan intinya.',
   solusi: () => ({ langkah: ['Jalankan empat rantai dari 41, 47, 53, dan 59 kg dengan langkah 0,6. R-hat sekitar 1,75 dan ESS sekitar 6, jadi hasilnya belum boleh dipakai.', 'Tiru cara analis: semua rantai mulai di 57 kg. R-hat menjadi 1,01 dan ESS 472, sehingga tampak layak, dengan P(berat > 50 kg) = 100%. Padahal jawaban eksaknya 50%.', 'Perbesar langkah menjadi 14 kg, sejauh jarak antarpuncak. R-hat turun ke 1,01 dan ESS naik ke sekitar 650. P(berat > 50 kg) menjadi 56%, jauh lebih dekat ke 50%.', 'Karena R-hat masih tepat di sekitar ambang, jalankan lebih lama sebelum melaporkan angka akhir.'],
     jawab: 'Klaim “pasti 57 kg” keliru. Data mendukung 43 kg dan 57 kg sama kuat, dan rantai analis hanya melihat satu sisi. Tindakan yang masuk akal: timbang sekali lagi dengan timbangan ketiga.' }),
-  kuis: { q: 'R-hat = 1,00, tetapi keempat rantai dimulai dari titik yang sama. Apa kesimpulannya?', opsi: ['Rantai pasti sudah konvergen', 'Belum bisa disimpulkan; ulangi dengan titik awal yang menyebar', 'Modelnya salah'], benar: 1, sebab: 'R-hat membandingkan rantai satu sama lain, bukan dengan kebenaran. Jika semuanya terjebak di tempat yang sama, mereka tetap tampak sepakat.' },
+  kuis: [
+    { q: 'R-hat = 1,00, tetapi keempat rantai dimulai dari titik yang sama. Apa kesimpulannya?', benar: 1, opsi: [
+      ['Rantai pasti sudah konvergen', 'R-hat hanya menunjukkan bahwa rantainya sepakat. Rantai yang terjebak di tempat yang sama juga sepakat.'],
+      ['Belum bisa disimpulkan, ulangi dengan titik awal menyebar', 'R-hat membandingkan rantai satu sama lain, bukan dengan kebenaran. Titik awal yang berjauhan memberi masalah kesempatan untuk terlihat.'],
+      ['Modelnya salah', 'R-hat tidak menilai model. Model yang salah pun bisa punya R-hat 1,00.']] },
+    { q: 'R-hat 1,00, tetapi ESS hanya 120. Apa yang sebaiknya dilakukan?', benar: 0, opsi: [
+      ['Jalankan lebih lama atau perbaiki langkahnya', 'Rantainya sepakat, tetapi informasinya masih di bawah pedoman 400. Hasilnya masih mudah bergeser jika diulang.'],
+      ['Langsung laporkan, karena R-hat sudah lolos', 'R-hat saja belum cukup. Dengan ESS 120, batas interval 95% masih kasar.'],
+      ['Tambah data survei', 'ESS mengukur ketelitian hitungan. Data baru mengubah posteriornya, tetapi tidak membuat rantai ini lebih efisien.']] },
+    { q: 'Dua rantai menetap di sekitar 43 kg, dua lagi di sekitar 57 kg. Apa yang akan terlihat?', benar: 2, opsi: [
+      ['R-hat mendekati 1, karena tiap rantai tampak stabil', 'Stabil sendiri-sendiri belum cukup. R-hat membandingkan antar-rantai, dan di sini selisihnya besar.'],
+      ['ESS di atas 400, karena sampelnya banyak', 'ESS ikut jatuh jika rantai tidak sepakat, sebanyak apa pun sampelnya.'],
+      ['R-hat jauh di atas 1,01', 'Ragam gabungannya jauh lebih besar daripada ragam di dalam tiap rantai. Inilah keadaan awal di lab.']] },
+  ],
 },
-/* ---------------------------------------------------------------- 10 */
+/* ---------------------------------------------------------------- 11 */
 {
   id: 'hierarki', grup: 'Pemodelan', nama: 'Model hierarkis', r: '10_hierarkis', tanya: 'Bagaimana daerah bersampel kecil meminjam kekuatan dari daerah lain?',
   cerita: `<p>Kabupaten ingin memprioritaskan kecamatan termiskin. Survei mencakup sepuluh kecamatan dengan ukuran sampel sangat berbeda. Kecamatan <b>Sukamaju</b> tercatat miskin <b>33,3%</b>, tertinggi dari semuanya, tetapi angka itu hanya berasal dari <b>12 rumah tangga</b>.</p><p>Layakkah Sukamaju langsung ditempatkan di urutan pertama? <small>Data ini fiktif. Standard error-nya sudah dihaluskan dengan proporsi gabungan, karena SE langsung dari sampel sekecil itu tidak stabil.</small></p>`,
-  ide: `<p>Ada dua pilihan ekstrem: percaya pada tiap angka apa adanya, atau menganggap semua kecamatan sama. Model hierarkis mengambil jalan tengah, dan datanya sendiri yang menentukan seberapa jauh.</p><div class="eq">${w('data', 'y langsungᵢ')} ~ Normal(θᵢ, SEᵢ) &nbsp; ${w('prior', 'θᵢ')} ~ Normal(μ, τ)<br>${w('post', 'estimasiᵢ')} = γᵢ × yᵢ + (1 − γᵢ) × μ, dengan γᵢ = τ² ÷ (τ² + SEᵢ²)</div><p>τ (tau) adalah keragaman antarkecamatan yang sebenarnya. Ini bentuk paling sederhana dari model Fay–Herriot dalam <i>small area estimation</i>; dengan kovariat, μ diganti menjadi xᵢβ.</p>`,
+  ide: `<p>Ada dua pilihan ekstrem: percaya pada tiap angka apa adanya, atau menganggap semua kecamatan sama. Model hierarkis mengambil jalan tengah: tiap angka ditarik ke arah rata-rata, dan datanya sendiri yang menentukan seberapa jauh. Tarikan ini disebut <i>shrinkage</i>.</p><div class="eq">${w('data', 'y langsungᵢ')} ~ Normal(θᵢ, SEᵢ) &nbsp; ${w('prior', 'θᵢ')} ~ Normal(μ, τ)<br>${w('post', 'estimasiᵢ')} = γᵢ × yᵢ + (1 − γᵢ) × μ, dengan γᵢ = τ² ÷ (τ² + SEᵢ²)</div><p>τ (tau) adalah keragaman antarkecamatan yang sebenarnya. Ini bentuk paling sederhana dari model Fay–Herriot dalam <i>small area estimation</i>; dengan kovariat, μ diganti menjadi xᵢβ.</p>`,
   kontrol: [
     { k: 'mode', label: 'Cara memperlakukan τ', opsi: [['rata', 'Bayes penuh'], ['tetap', 'Pilih sendiri']], val: 'rata' },
     { k: 'tau', label: 'τ, keragaman antarkecamatan', ket: 'Berlaku jika dipilih sendiri', min: 0, max: 30, step: 0.1, val: 3.4, fmt: v => fmt(v, 1), mati: S => S.mode === 'rata' },
@@ -507,7 +723,6 @@ jika R-hat ≥ 1,01 atau ESS < 400:
   },
   angka: (S, R) => { const o = R.theta.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0])[0]; return [[fmt(R.theta[0], 1) + '%', `estimasi Sukamaju (langsung: ${fmt(R.y[0], 1)}%)`], [pct(R.gamma[0], 0), 'bobot data Sukamaju (γ)'], [fmt(R.pakai, 1), S.mode === 'rata' ? 'rata-rata posterior τ' : 'τ yang dipakai'], [K.kec[o[1]], `estimasi tertinggi, ${fmt(o[0], 1)}% ± ${fmt(R.sd[o[1]], 1)}`]]; },
   kata: (S, R) => S.mode === 'tetap' && S.tau < .15 ? 'τ = 0 berarti semua kecamatan dianggap identik. Perbedaan yang mungkin nyata ikut terhapus.' : S.mode === 'tetap' && S.tau > 20 ? 'τ sangat besar berarti kecamatan dianggap tidak ada hubungannya. Estimasi kembali ke angka langsung beserta semua derau sampel kecilnya.' : `Sukamaju, dengan 12 rumah tangga, ditarik ${fmt(Math.abs(R.y[0] - R.theta[0]), 1)} poin ke arah rata-rata. Padang Luas, dengan 200 rumah tangga, hanya bergeser ${fmt(Math.abs(R.y[9] - R.theta[9]), 1)} poin.`,
-  kunci: R => `Sukamaju ${fmt(R.y[0], 1)}% → ${fmt(R.theta[0], 1)}%, Padang Luas ${fmt(R.y[9], 1)}% → ${fmt(R.theta[9], 1)}%`,
   grafik: [
     { judul: 'Dari angka langsung ke estimasi hierarkis', full: true, baca: '<b>Sumbu&nbsp;X</b>: persentase rumah tangga miskin. <b>Sumbu&nbsp;Y</b>: kecamatan, diurutkan dari sampel terkecil di atas; n adalah banyaknya rumah tangga. Garis penghubung menunjukkan seberapa jauh estimasi ditarik.',
       spec(S, R) {
@@ -522,11 +737,12 @@ jika R-hat ≥ 1,01 atau ESS < 400:
     { judul: 'Bobot data menurut ketelitiannya', baca: '<b>Sumbu&nbsp;X</b>: standard error angka langsung. <b>Sumbu&nbsp;Y</b>: γ, bagian estimasi yang berasal dari data kecamatan itu sendiri. Titik adalah kesepuluh kecamatan.',
       spec(S, R) { const hi = Math.max(12, R.se[0] * 1.1), p = R.se.map((s, i) => [s, R.gamma[i]]); return { h: 260, x: { min: 0, max: hi, lab: 'Standard error (poin persen)' }, y: { min: 0, max: 1, lab: 'γ, bobot data sendiri' }, tip: x => { const i = R.se.reduce((a, s, j) => (Math.abs(s - x) < Math.abs(R.se[a] - x) ? j : a), 0); return [['Kecamatan', K.kec[i]], ['SE', fmt(R.se[i], 1)], ['Bobot data', pct(R.gamma[i], 0)]]; }, layers: [{ t: 'line', p: [...p].reverse(), o: .5 }, { t: 'dots', c: 'post', r: 5, name: 'Kecamatan', p }] }; } },
   ],
+  ukur: { est: ['estimasi Sukamaju', R => R.theta[0], v => fmt(v, 1) + '%', dekat(1)], bobot: ['bobot data Sukamaju', R => R.gamma[0], v => pct(v, 0), dekat(.03)], tau: ['τ', R => R.pakai, v => fmt(v, 1) + ' poin'] },
   efek: [
-    { ubah: 'τ = 0, semua dianggap sama', set: { mode: 'tetap', tau: 0 }, kenapa: 'Semua estimasi jatuh ke rata-rata umum. Ini disebut penggabungan penuh.' },
-    { ubah: 'τ = 30, semua dianggap terpisah', set: { mode: 'tetap', tau: 30 }, kenapa: 'Hampir tidak ada tarikan. Kecamatan bersampel kecil kembali tampak ekstrem.' },
-    { ubah: 'Survei lebih teliti: SE × 0,2', set: { k: 0.2 }, kenapa: 'Data cukup kuat untuk berdiri sendiri, sehingga tarikan otomatis mengecil.' },
-    { ubah: 'Sukamaju tercatat 80%', set: { y1: 80 }, kenapa: 'Satu nilai ekstrem membuat τ membesar, sehingga tarikan untuk <i>semua</i> kecamatan melemah. Periksa datanya, atau pakai efek acak berekor tebal.' },
+    { ubah: 'τ = 0, semua dianggap sama', set: { mode: 'tetap', tau: 0 }, lihat: ['est'], kenapa: 'Semua estimasi jatuh ke rata-rata umum. Ini disebut penggabungan penuh.' },
+    { ubah: 'τ = 30, semua dianggap terpisah', set: { mode: 'tetap', tau: 30 }, lihat: ['est'], kenapa: 'Hampir tidak ada tarikan. Kecamatan bersampel kecil kembali tampak ekstrem.' },
+    { ubah: 'Survei lebih teliti: SE × 0,2', set: { k: 0.2 }, lihat: ['est', 'bobot'], kenapa: 'Data cukup kuat untuk berdiri sendiri, sehingga tarikan otomatis mengecil.' },
+    { ubah: 'Sukamaju tercatat 80%', set: { y1: 80 }, lihat: ['bobot', 'tau'], kenapa: 'Satu nilai ekstrem membuat τ membesar, sehingga tarikan untuk <i>semua</i> kecamatan melemah. Periksa datanya, atau pakai efek acak berekor tebal.' },
   ],
   pseudo: `# cara: {mode};  τ = {tau} jika dipilih sendiri
 untuk setiap nilai τ di grid:
@@ -544,7 +760,20 @@ estimasiᵢ ← Σ p(τ) × θᵢ(τ)                 # rata-rata atas semua τ`
     return { langkah: [`Hitung keragaman antarkecamatan. Rata-rata posterior τ adalah ${fmt(R.tau, 1)} poin, jauh lebih kecil daripada SE Sukamaju (10,2 poin).`, `Karena itu data Sukamaju hanya mendapat bobot sekitar ${pct(R.gamma[0], 0)}, sedangkan Padang Luas ${pct(R.gamma[9], 0)}.`, `Estimasi Sukamaju turun dari 33,3% menjadi <b>${fmt(R.theta[0], 1)}%</b>, dengan simpangan ${fmt(R.sd[0], 1)} poin.`, `Tiga teratas kini ${o.slice(0, 3).map(([v, i]) => `${K.kec[i]} (${fmt(v, 1)}%)`).join(', ')}. Selisihnya jauh lebih kecil daripada ketidakpastiannya. Stan memberi angka yang sama sampai galat Monte Carlo.`],
       jawab: `Sukamaju masih di urutan teratas, tetapi hampir seri dengan ${K.kec[o[1][1]]} dan ${K.kec[o[2][1]]}. Angka 33,3% tidak layak menjadi dasar anggaran. Tambahkan sampel atau kovariat sebelum menetapkan peringkat.` };
   },
-  kuis: { q: 'Dua kecamatan sama-sama tercatat 30%. Yang satu dari 12 rumah tangga, yang lain dari 200. Mana yang lebih kuat ditarik ke rata-rata?', opsi: ['Yang 12 rumah tangga', 'Yang 200 rumah tangga', 'Sama kuat'], benar: 0, sebab: 'Sampel kecil berarti SE besar, sehingga γ kecil dan estimasinya lebih banyak meminjam dari kecamatan lain.' },
+  kuis: [
+    { q: 'Dua kecamatan sama-sama tercatat 30%. Yang satu dari 12 rumah tangga, yang lain dari 200. Mana yang lebih kuat ditarik ke rata-rata?', benar: 0, opsi: [
+      ['Yang 12 rumah tangga', 'Sampel kecil berarti SE besar, sehingga γ kecil dan estimasinya lebih banyak meminjam dari kecamatan lain.'],
+      ['Yang 200 rumah tangga', 'Sampel besar berarti SE kecil, sehingga datanya sendiri mendapat bobot lebih besar dan tarikannya lebih lemah.'],
+      ['Sama kuat', 'Angkanya sama, tetapi ketelitiannya berbeda. Kekuatan tarikan ditentukan oleh SE.']] },
+    { q: 'Data menunjukkan τ mendekati 0. Apa yang terjadi pada estimasi tiap kecamatan?', benar: 1, opsi: [
+      ['Kembali ke angka langsungnya', 'Itu terjadi jika τ sangat besar, saat kecamatan dianggap tidak saling berhubungan.'],
+      ['Mendekati rata-rata umum', 'τ kecil berarti kecamatan-kecamatan itu mirip. Perbedaan angka langsungnya dianggap kebetulan, sehingga estimasinya menyatu.'],
+      ['Menjadi nol', 'τ mengukur keragaman antarkecamatan. Jika nol, semuanya sama, dan estimasinya berada di rata-rata umum.']] },
+    { q: 'Mengapa estimasi Sukamaju lebih rendah daripada angka langsungnya?', benar: 2, opsi: [
+      ['Warga Sukamaju sebenarnya lebih sejahtera', 'Model tidak tahu hal lain tentang Sukamaju. Yang dipertimbangkan hanya seberapa teliti angkanya.'],
+      ['Survei di Sukamaju keliru', 'Surveinya tidak dianggap keliru. Sampel sekecil itu memang mudah menghasilkan angka ekstrem.'],
+      ['Angka setinggi itu dari 12 rumah tangga bisa muncul karena kebetulan', 'Model menarik angka ekstrem ke arah rata-rata, sesuai dengan ketidaktelitiannya.']] },
+  ],
 },
 ];
 
@@ -552,23 +781,11 @@ const PILIH = {
   tabel: [
     ['Rumus konjugat', 'Model sederhana, misalnya proporsi atau rata-rata', 'Terikat pada pasangan prior dan likelihood tertentu', '<code>pbeta()</code>, <code>qgamma()</code>', 'beta'],
     ['Grid', 'Satu atau dua parameter, prior bentuk apa pun', 'Biaya berlipat di setiap parameter tambahan', 'base R', 'grid'],
+    ['Sampel langsung (Monte Carlo)', 'Pertanyaan apa pun tentang posterior yang bentuknya dikenal, misalnya Beta', 'Perlu fungsi pengambil sampelnya', '<code>rbeta()</code>, <code>rgamma()</code>', 'sampel'],
     ['Importance sampling', 'Mengganti prior tanpa mengulang komputasi, validasi silang', 'Gagal jika proposal jauh dari posterior', '<code>loo</code>', 'importance'],
     ['Laplace dan INLA', 'Data banyak, atau model spasial dan efek acak yang besar', 'Kurang teliti untuk posterior yang sangat condong', '<code>INLA</code>', 'laplace'],
     ['Metropolis–Hastings', 'Belajar, atau model yang tidak punya gradien', 'Lambat jika parameternya banyak', 'tulis sendiri', 'metropolis'],
     ['Gibbs', 'Distribusi bersyaratnya diketahui, atau ada parameter diskret', 'Lambat jika parameter berkorelasi kuat', '<code>rjags</code>, <code>nimble</code>', 'gibbs'],
     ['HMC dan NUTS', 'Pilihan umum untuk model dengan parameter kontinu', 'Perlu gradien; parameter diskret harus dijumlahkan habis', '<code>cmdstanr</code>, <code>brms</code>', 'hmc'],
-  ],
-  istilah: [
-    ['Prior', 'Keyakinan tentang parameter sebelum melihat data, ditulis sebagai distribusi.'],
-    ['Likelihood', 'Seberapa cocok data yang teramati dengan tiap nilai parameter. Ini bukan distribusi peluang parameter.'],
-    ['Posterior', 'Keyakinan setelah prior digabung dengan data.'],
-    ['Interval kredibel 95%', 'Rentang yang memuat parameter dengan peluang 95%, menurut model dan datanya. Interval kepercayaan klasik tidak bisa dibaca seperti ini.'],
-    ['Kepadatan peluang', 'Tinggi kurva distribusi. Peluang adalah luas di bawah kurva, sehingga kepadatan boleh lebih dari 1.'],
-    ['MCMC', 'Keluarga algoritma yang berjalan dari titik ke titik sehingga titik-titik yang dikunjungi mewakili posterior.'],
-    ['Pemanasan (warm-up)', 'Iterasi awal yang dibuang karena rantai belum sampai ke daerah penting atau masih menyetel diri.'],
-    ['Autokorelasi', 'Kemiripan sampel dengan sampel sebelumnya. Makin tinggi, makin sedikit informasi baru.'],
-    ['ESS', 'Ukuran sampel efektif: banyaknya sampel bebas yang memberi ketelitian setara.'],
-    ['R-hat', 'Perbandingan sebaran antar-rantai dengan sebaran di dalam rantai. Mendekati 1 jika rantai sepakat.'],
-    ['Shrinkage', 'Penarikan estimasi yang tidak teliti ke arah rata-rata kelompok.'],
   ],
 };

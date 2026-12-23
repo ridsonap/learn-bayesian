@@ -1,11 +1,10 @@
-/* Page shell: navigation, controls, live updates, quiz. */
+/* Page shell: navigation, controls, live updates, guesses, questions. */
 const RSRC = JSON.parse(document.getElementById('rsrc').textContent);
 const app = document.getElementById('isi'), nav = document.getElementById('nav'), pick = document.getElementById('pick');
-const STATE = {}, KUNCI_LS = 'belajar-bayes-lulus';
+const STATE = {}, TEPAT = {}, KUNCI_LS = 'belajar-bayes-lulus';
 let lulus = new Set(), redraw = () => {}, timer = null;
 try { lulus = new Set(JSON.parse(localStorage.getItem(KUNCI_LS) || '[]')); } catch { /* storage may be blocked */ }
 
-const awal = m => Object.fromEntries(m.kontrol.map(c => [c.k, c.val]));
 const nilai = (c, v) => (c.opsi ? c.opsi.find(o => o[0] === v)[1] : c.fmt ? c.fmt(v) : v);
 const grups = [...new Set(MODUL.map(m => m.grup))];
 const link = (id, t, extra = '') => `<a class="n" href="#${id}" data-id="${id}">${t}${extra}</a>`;
@@ -29,34 +28,38 @@ const slider = (m, c) => {
   return `<div data-k="${c.k}"><label for="${id}">${c.label}<output for="${id}"></output></label><input type="range" id="${id}">${c.ket ? `<small>${c.ket}</small>` : ''}</div>`;
 };
 
-const url = d => (d.startsWith('arXiv') ? 'https://arxiv.org/abs/' + d.slice(6) : 'https://doi.org/' + d);
+const url = d => (d.startsWith('http') ? d : d.startsWith('arXiv') ? 'https://arxiv.org/abs/' + d.slice(6) : 'https://doi.org/' + d);
 const cite = k => { const [t, d] = REF[k], s = t.match(/^.*?\(\d{4}\)/)[0]; return d ? `<a href="${url(d)}" target="_blank" rel="noopener">${s}</a>` : s; };
 
 function halamanModul(m) {
   const S = STATE[m.id] ??= awal(m), D = awal(m), R0 = m.hitung(D), z = m.solusi(R0), i = MODUL.indexOf(m), r = RSRC[m.r], h = SEJARAH[m.id];
+  const tebak = m.efek.map(e => tebakan(m, e, R0)), tepat = TEPAT[m.id] ??= new Set();
   const acak = m.kontrol.some(c => c.acak), sebelum = MODUL[i - 1], sesudah = MODUL[i + 1];
-  const bagian = [['cerita', 'Cerita'], ['ide', 'Ide dan rumus'], ['sejarah', 'Sejarah'], ['lab', 'Lab'], ['efek', 'Kalau diubah'], ['pseudo', 'Pseudocode'], ['r', 'Kode R'], ['solusi', 'Penyelesaian'], ['kuis', 'Cek pemahaman']];
+  const bagian = [['cerita', 'Cerita'], ['ide', 'Ide dan rumus'], ['lab', 'Lab'], ['efek', 'Kalau diubah'], ['pseudo', 'Pseudocode'], ['r', 'Kode R'], ['solusi', 'Penyelesaian'], ['sejarah', 'Sejarah'], ['kuis', 'Cek pemahaman']];
   app.innerHTML = `
   <header class="top wrap"><h1>${m.nama}</h1><p>${m.tanya}</p></header>
   <nav class="jump wrap" aria-label="Bagian halaman">${bagian.map(([k, t]) => `<button data-go="${k}">${t}</button>`).join('')}</nav>
   <section id="s-cerita" class="wrap"><h2>Cerita</h2><div class="text">${m.cerita}</div></section>
   <section id="s-ide" class="wrap" style="padding-top:0"><h2>Ide dan rumus</h2><div class="text">${m.ide}</div></section>
-  <section id="s-sejarah" class="wrap" style="padding-top:0"><h2>Sejarah singkat</h2><p class="text">${h.mengapa}</p><ol class="lini" role="list">${h.lini.map(([t, siapa, isi, ref]) => `<li><b>${t}</b><h3>${siapa}</h3><p>${isi}</p><p class="src">${ref.map(cite).join(', ')}</p></li>`).join('')}</ol></section>
   <section id="s-lab" class="lab"><div class="wrap"><h2>Lab</h2><div class="labgrid">
     <div class="ctl">${m.jalan ? '<div class="btns"><button class="b main" id="putar">Putar</button><button class="b" id="satu">Satu langkah</button></div>' : ''}${m.kontrol.map(c => slider(m, c)).join('')}
       <div class="btns">${acak ? '<button class="b" id="acak">Acak ulang</button>' : ''}<button class="b" id="reset">Kembalikan nilai awal</button></div></div>
     <div><div class="nums"></div><p class="say" aria-live="polite"></p><div class="charts">${m.grafik.map(g => chartShell(g, g.full)).join('')}</div></div>
   </div></div></section>
-  <section id="s-efek" class="wrap"><h2>Kalau nilainya diubah</h2><p class="text" style="margin-bottom:14px">Dengan nilai awal: ${m.kunci(R0, D)}. Tombol “Coba” mengatur lab sesuai baris itu.</p>
-    <div class="x"><table class="stack"><thead><tr><th>Yang diubah</th><th>Hasilnya</th><th>Mengapa</th><th></th></tr></thead><tbody>${m.efek.map((e, k) => { const s = { ...D, ...e.set }; return `<tr><td>${e.ubah}</td><td data-l="Hasilnya" class="delta">${m.kunci(m.hitung(s), s)}</td><td data-l="Mengapa">${e.kenapa}</td><td><button class="b" data-efek="${k}" aria-label="Coba: ${e.ubah}">Coba</button></td></tr>`; }).join('')}</tbody></table></div></section>
+  <section id="s-efek" class="wrap"><h2>Kalau nilainya diubah</h2><div class="codehead"><p>Tebak dulu ke mana angkanya bergerak. Jawaban dan alasannya muncul setelah Anda memilih.</p><button class="b" id="semua">Tampilkan semua jawaban</button></div>
+    <ol class="tebak" role="list">${tebak.map((t, k) => `<li><h3>${m.efek[k].ubah}</h3><p>${t.q}</p><div class="btns" role="group" aria-label="Tebakan Anda">${t.opsi.map((o, j) => `<button class="b" data-j="${j}">${o}</button>`).join('')}</div><div aria-live="polite"><div class="hasil" hidden><p class="vonis"></p><p>${t.hasil}</p><p>${t.kenapa}</p><button class="b" data-efek="${k}" aria-label="Lihat di lab: ${m.efek[k].ubah}">Lihat di lab</button></div></div></li>`).join('')}</ol></section>
   <section id="s-pseudo" class="wrap"><h2>Pseudocode</h2><p class="text" style="margin-bottom:12px">Angka yang disorot mengikuti slider di lab.</p><pre id="pseudo">${esc(m.pseudo).replace(/#.*/g, t => `<span class="c">${t}</span>`).replace(/\{(\w+)\}/g, '<span class="v" data-v="$1"></span>')}</pre>${m.catatan ? `<p class="text" style="margin-top:12px">${m.catatan}</p>` : ''}</section>
   <section id="s-r" class="wrap"><h2>Kode R</h2><div class="codehead"><p>File: R/${m.r}.R${/cmdstanr/.test(r.kode) ? '. Bagian Stan memerlukan <code>cmdstanr</code> dan CmdStan.' : ''}</p><button class="b" id="salin">Salin kode</button></div><pre class="code" tabindex="0">${warnaiR(r.kode)}</pre>
     <div class="out"><h3>Keluaran saat dijalankan</h3><pre tabindex="0">${esc(r.hasil)}</pre></div></section>
   <section id="s-solusi" class="wrap"><h2>Penyelesaian</h2><ol class="steps">${z.langkah.map(t => `<li>${t}</li>`).join('')}</ol><p class="answer">${z.jawab}</p></section>
-  <section id="s-kuis" class="wrap"><h2>Cek pemahaman</h2><p class="text">${m.kuis.q}</p><div class="quiz">${m.kuis.opsi.map((o, k) => `<button data-o="${k}">${o}</button>`).join('')}</div><p class="why" aria-live="polite"></p>
+  <section id="s-sejarah" class="wrap"><h2>Sejarah singkat</h2><p class="text">${h.mengapa}</p><ol class="lini" role="list">${h.lini.map(([t, siapa, isi, ref]) => `<li><b>${t}</b><h3>${siapa}</h3><p>${isi}</p><p class="src">${ref.map(cite).join(', ')}</p></li>`).join('')}</ol></section>
+  <section id="s-kuis" class="wrap"><h2>Cek pemahaman</h2><p class="text" id="maju"></p><ol class="soal">${m.kuis.map(k => `<li><p>${k.q}</p><div class="quiz">${k.opsi.map(([o], j) => `<button data-j="${j}">${o}</button>`).join('')}</div><p class="why" aria-live="polite"></p></li>`).join('')}</ol>
     <div class="next"><a class="b" href="#${sebelum ? sebelum.id : 'mulai'}">Sebelumnya: ${sebelum ? sebelum.nama : 'Mulai'}</a><a class="b main" href="#${sesudah ? sesudah.id : 'pilih'}">Berikutnya: ${sesudah ? sesudah.nama : 'Memilih algoritma'}</a></div></section>`;
 
   const $ = q => app.querySelector(q), figs = [...app.querySelectorAll('.lab .chart')];
+  dasar = new Set();
+  for (const q of ['#s-cerita .text', '#s-ide .text']) dasar = new Set([...tandai($(q))].filter(i => dasar.has(i) || ISTILAH[i][3]));
+  for (const el of app.querySelectorAll('.tebak li, #s-pseudo, #s-solusi, #s-sejarah')) tandai(el);
   const batas = c => [c.min, typeof c.max === 'function' ? c.max(S) : c.max];
 
   function update() {
@@ -70,7 +73,9 @@ function halamanModul(m) {
       el.querySelector('output').textContent = nilai(c, S[c.k]); inp.setAttribute('aria-valuetext', nilai(c, S[c.k]));
     }
     const R = m.hitung(S);
-    $('.nums').innerHTML = m.angka(S, R).map(([v, t, s]) => `<div><b>${v}</b><span>${t}</span>${s ? `<em class="${s[0]}">${s[0] === 'ok' ? '✓' : '✕'} ${s[1]}</em>` : ''}</div>`).join('');
+    const angka = m.angka(S, R), nums = $('.nums');
+    if (!nums.childElementCount) nums.innerHTML = angka.map(() => '<div><b></b><span></span><em></em></div>').join('');
+    angka.forEach(([v, t, s], k) => { const [b, l, e] = nums.children[k].children; b.innerHTML = v; isi(l, t); e.className = s ? s[0] : ''; e.textContent = s ? `${s[0] === 'ok' ? '✓' : '✕'} ${s[1]}` : ''; });
     $('.say').innerHTML = m.kata(S, R);
     for (const v of app.querySelectorAll('[data-v]')) v.textContent = nilai(m.kontrol.find(c => c.k === v.dataset.v), S[v.dataset.v]);
     figs.forEach((f, k) => renderChart(f, m.grafik[k], S, R));
@@ -104,13 +109,35 @@ function halamanModul(m) {
     catch { getSelection().selectAllChildren($('.code')); b.textContent = 'Terpilih, tekan Cmd/Ctrl + C'; }
     setTimeout(() => { b.textContent = 'Salin kode'; }, 2200);
   };
-  app.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => {
-    const ok = +b.dataset.o === m.kuis.benar;
-    app.querySelectorAll('[data-o]').forEach(x => { x.className = ''; });
-    b.className = ok ? 'r' : 's';
-    $('.why').innerHTML = ok ? `<b class="ok">Benar.</b> ${m.kuis.sebab}` : '<b class="no">Belum tepat.</b> Coba buktikan di lab, lalu pilih lagi.';
-    if (ok) { lulus.add(m.id); try { localStorage.setItem(KUNCI_LS, JSON.stringify([...lulus])); } catch { /* ignore */ } gambarNav(m.id); }
-  }; });
+
+  // Guesses: one try each, then the answer stays open. Without a guess (j undefined) only the answer is shown.
+  const jawabTebak = (li, k, j) => {
+    const t = tebak[k], hasil = li.querySelector('.hasil');
+    if (!hasil.hidden) return;
+    li.querySelectorAll('[data-j]').forEach((b, i) => { b.setAttribute('aria-disabled', 'true'); if (i === j) b.setAttribute('aria-pressed', 'true'); if (i === t.benar) b.classList.add('r'); else if (i === j) b.classList.add('s'); });
+    li.querySelector('.vonis').innerHTML = j == null ? '' : j === t.benar ? '<b class="ok">✓ Tebakan Anda tepat.</b>' : '<b class="no">✕ Tebakan Anda meleset.</b>';
+    hasil.hidden = false;
+    if (![...app.querySelectorAll('.hasil')].some(h => h.hidden)) $('#semua').hidden = true;
+  };
+  const kartu = [...app.querySelectorAll('.tebak li')];
+  kartu.forEach((li, k) => li.querySelectorAll('[data-j]').forEach((b, j) => { b.onclick = () => jawabTebak(li, k, j); }));
+  $('#semua').onclick = () => { kartu.forEach((li, k) => jawabTebak(li, k)); $('.tebak [data-efek]').focus({ preventScroll: true }); };
+
+  // Questions: a wrong choice explains itself and may be changed. The module counts as done once all are right.
+  const soal = [...app.querySelectorAll('.soal li')];
+  const maju = () => { $('#maju').textContent = 'Tiap pilihan punya penjelasan, termasuk yang keliru. ' + (lulus.has(m.id) ? 'Modul ini sudah ditandai selesai.' : `Modul ini ditandai selesai setelah ketiga soal terjawab benar.${tepat.size ? ` Sejauh ini ${tepat.size} dari ${soal.length}.` : ''}`); };
+  const jawabSoal = (n, j) => {
+    const k = m.kuis[n], ok = j === k.benar;
+    soal[n].querySelectorAll('.quiz button').forEach((b, i) => { b.className = i !== j ? '' : ok ? 'r' : 's'; b.setAttribute('aria-pressed', i === j); });
+    isi(soal[n].querySelector('.why'), `<b class="${ok ? 'ok' : 'no'}">${ok ? '✓ Benar.' : '✕ Belum tepat.'}</b> ${k.opsi[j][1]}`);
+    if (!ok) return;
+    tepat.add(n);
+    if (tepat.size === soal.length && !lulus.has(m.id)) { lulus.add(m.id); try { localStorage.setItem(KUNCI_LS, JSON.stringify([...lulus])); } catch { /* ignore */ } gambarNav(m.id); }
+    maju();
+  };
+  soal.forEach((li, n) => li.querySelectorAll('.quiz button').forEach((b, j) => { b.onclick = () => jawabSoal(n, j); }));
+  for (const n of tepat) jawabSoal(n, m.kuis[n].benar);
+  maju();
   redraw = update; update();
 }
 
@@ -118,6 +145,7 @@ const go = id => document.getElementById(id).scrollIntoView({ behavior: matchMed
 
 function halamanMulai() {
   const data = STATE.mulai ??= [1, 1, 0, 1, 1];
+  dasar = new Set();
   app.innerHTML = `
   <div class="hero"><div class="wrap"><div><h1>Belajar statistik Bayesian dengan mengubah angkanya</h1>
     <p>Sebuah warung baru buka. Berapa proporsi pelanggan yang puas? Tambahkan pelanggan satu per satu dan lihat keyakinan berubah.</p>
@@ -125,7 +153,7 @@ function halamanMulai() {
     <div class="seqs"></div><p id="hsay" aria-live="polite"></p></div>
     ${chartShell({ judul: 'Keyakinan sebelum dan sesudah pelanggan terakhir' }, false)}</div></div>
   <section class="wrap"><h2>Warna selalu berarti sama</h2><div class="keys"><div style="--c:var(--prior)"><b>Prior</b>Keyakinan sebelum melihat data.</div><div style="--c:var(--data)"><b>Data dan likelihood</b>Apa yang diamati, dan seberapa cocok dengan tiap kemungkinan.</div><div style="--c:var(--post)"><b>Posterior</b>Keyakinan setelah melihat data, dihitung tepat menurut modelnya.</div><div style="--c:var(--algo)"><b>Hasil algoritma</b>Hitungan komputer yang mendekati posterior.</div></div></section>
-  <section class="wrap"><h2>Sepuluh modul, dari dasar ke pemodelan</h2><p class="text" style="margin-bottom:26px">Tiap modul berisi cerita kasus, sejarah singkat metodenya, lab interaktif, pseudocode, kode R yang sudah dijalankan, dan penyelesaiannya. Urutannya disarankan, tetapi Anda bebas melompat.</p>
+  <section class="wrap"><h2>Sebelas modul, dari dasar ke pemodelan</h2><p class="text" style="margin-bottom:26px" id="cara">Tiap modul berisi cerita kasus, lab interaktif, pseudocode, kode R yang sudah dijalankan, penyelesaian, dan sejarah singkat metodenya. Kata bergaris titik-titik, seperti posterior, bisa ditekan untuk melihat artinya. Urutannya disarankan, tetapi Anda bebas melompat.</p>
     <div class="path">${grups.map(g => `<div><h3>${g}</h3><ul>${MODUL.filter(m => m.grup === g).map(m => `<li><a href="#${m.id}"><b>${m.nama}</b><span>${m.tanya}</span></a></li>`).join('')}</ul></div>`).join('')}</div>
     <p class="hak">Teks dan grafik di situs ini berlisensi <a href="https://creativecommons.org/licenses/by/4.0/deed.id" target="_blank" rel="noopener">CC BY 4.0</a>, sedangkan kodenya berlisensi <a href="https://github.com/ridsonap/learn-bayesian/blob/main/LICENSE-CODE" target="_blank" rel="noopener">MIT</a>. Silakan dipakai ulang dengan menyebut Ridson Al Farizal P dan menautkan <a href="https://github.com/ridsonap/learn-bayesian" target="_blank" rel="noopener">sumbernya</a>.</p></section>`;
   const $ = q => app.querySelector(q);
@@ -143,22 +171,23 @@ function halamanMulai() {
   $('#puas').onclick = () => { data.push(1); update(); };
   $('#kecewa').onclick = () => { data.push(0); update(); };
   $('#ulang').onclick = () => { data.length = 0; update(); };
-  redraw = update; update();
+  tandai($('#cara')); redraw = update; update();
 }
 
 function halamanPilih() {
+  const huruf = t => /^[A-Z]/.test(t[0]), istilah = [...ISTILAH.filter(huruf).sort((a, b) => a[0].localeCompare(b[0], 'id')), ...ISTILAH.filter(t => !huruf(t))];
   const rujukan = Object.values(REF).sort((a, b) => a[0].localeCompare(b[0], 'id'));
   app.innerHTML = `<header class="top wrap"><h1>Memilih algoritma</h1><p>Mulai dari cara paling sederhana yang cukup untuk masalah Anda.</p></header>
   <section class="wrap" style="padding-top:0"><div class="x"><table class="stack"><thead><tr><th>Metode</th><th>Cocok untuk</th><th>Kelemahan</th><th>Di R</th></tr></thead><tbody>${PILIH.tabel.map(r => `<tr><td><a href="#${r[4]}">${r[0]}</a></td><td data-l="Cocok untuk">${r[1]}</td><td data-l="Kelemahan">${r[2]}</td><td data-l="Di R">${r[3]}</td></tr>`).join('')}</tbody></table></div></section>
   <section class="wrap"><h2>Langkah kerja yang aman</h2><ol class="steps"><li>Tulis pertanyaan keputusan lebih dulu, misalnya “apakah proporsinya di atas 30%?”.</li><li>Pilih model dan prior, lalu periksa apakah prior itu menghasilkan data yang masuk akal sebelum memakai data asli.</li><li>Jalankan minimal empat rantai dari titik awal yang menyebar. Periksa <a href="#diagnostik">R-hat dan ESS</a>.</li><li>Bandingkan data simulasi dari posterior dengan data asli.</li><li>Ganti prior dengan pilihan lain yang wajar. Jika kesimpulan berubah, laporkan.</li></ol></section>
-  <section class="wrap"><h2>Istilah</h2><dl>${PILIH.istilah.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
-  <section class="wrap"><h2>Rujukan</h2><ul class="refs">${rujukan.map(([t, d]) => `<li>${t}${d ? ` <a href="${url(d)}" target="_blank" rel="noopener">${d}</a>` : ''}</li>`).join('')}</ul></section>`;
+  <section class="wrap"><h2>Istilah</h2><p class="text" style="margin-bottom:22px">Arti yang sama muncul di tiap modul jika kata bergaris titik-titik ditekan.</p><dl>${istilah.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
+  <section class="wrap"><h2>Rujukan</h2><ul class="refs">${rujukan.map(([t, d]) => `<li>${t}${d ? ` <a href="${url(d)}" target="_blank" rel="noopener">${d.replace(/^https:\/\//, '')}</a>` : ''}</li>`).join('')}</ul></section>`;
   redraw = () => {};
 }
 
 function buka() {
   const id = location.hash.slice(1), m = MODUL.find(q => q.id === id);
-  clearInterval(timer); timer = null;
+  clearInterval(timer); timer = null; tutupArti();
   gambarNav(m ? id : id === 'pilih' ? 'pilih' : 'mulai');
   m ? halamanModul(m) : id === 'pilih' ? halamanPilih() : halamanMulai();
   document.title = (m ? m.nama + ' | ' : id === 'pilih' ? 'Memilih algoritma | ' : '') + 'Belajar Bayesian';
@@ -166,7 +195,7 @@ function buka() {
 }
 addEventListener('hashchange', buka);
 let lebar = innerWidth;
-addEventListener('resize', () => { if (innerWidth !== lebar) { lebar = innerWidth; redraw(); } });
+addEventListener('resize', () => { if (innerWidth !== lebar) { lebar = innerWidth; tutupArti(); redraw(); } });
 
 // Theme button: the icon and the label say what a press switches to
 const tombolTema = document.querySelectorAll('.tema');
@@ -185,4 +214,5 @@ function gambarTema() {
 for (const b of tombolTema) b.onclick = () => { gantiTema(); gambarTema(); };
 gelap.addEventListener('change', gambarTema);
 gambarTema();
+pasangArti();
 buka();

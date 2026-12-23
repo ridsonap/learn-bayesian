@@ -11,6 +11,7 @@ Web interaktif berbahasa Indonesia untuk belajar statistik Bayesian. Geser angka
 | [Teorema Bayes](https://ridsonap.github.io/learn-bayesian/#bayes) | Hasil skrining positif. Seberapa mungkin orang itu benar-benar sakit? |
 | [Prior ke posterior](https://ridsonap.github.io/learn-bayesian/#beta) | Apakah lebih dari 30% rumah tangga di desa ini belum punya sanitasi layak? |
 | [Aproksimasi grid](https://ridsonap.github.io/learn-bayesian/#grid) | Benarkah bus tepat waktu setidaknya 80%? |
+| [Dari rumus ke sampel](https://ridsonap.github.io/learn-bayesian/#sampel) | Dana hanya cukup untuk satu desa. Seberapa yakin desa pertama lebih parah? |
 | [Importance sampling](https://ridsonap.github.io/learn-bayesian/#importance) | Berapa peluang sembuh terapi baru, jika dokter seniornya skeptis? |
 | [Aproksimasi Laplace](https://ridsonap.github.io/learn-bayesian/#laplace) | Amankah menganggap posterior proporsi cacat berbentuk normal? |
 | [Metropolis–Hastings](https://ridsonap.github.io/learn-bayesian/#metropolis) | Perlukah puskesmas membuka loket kedua? |
@@ -19,7 +20,7 @@ Web interaktif berbahasa Indonesia untuk belajar statistik Bayesian. Geser angka
 | [Diagnostik: R-hat dan ESS](https://ridsonap.github.io/learn-bayesian/#diagnostik) | Dua timbangan berselisih. Kapan rantai MCMC layak dipercaya? |
 | [Model hierarkis](https://ridsonap.github.io/learn-bayesian/#hierarki) | Kecamatan mana yang termiskin, jika sebagian sampelnya sangat kecil? |
 
-Tiap modul memuat cerita kasus, ide dan rumus, sejarah singkat metodenya, lab dengan slider, akibat mengubah nilai, pseudocode, kode R beserta keluarannya, penyelesaian, dan satu soal. Halaman [Memilih algoritma](https://ridsonap.github.io/learn-bayesian/#pilih) merangkum kapan memakai yang mana, istilah, dan semua rujukan.
+Tiap modul memuat cerita kasus, ide dan rumus, lab dengan slider, tebakan tentang akibat mengubah nilai, pseudocode, kode R beserta keluarannya, penyelesaian, sejarah singkat metodenya, dan tiga soal. Istilah teknis bergaris titik-titik, dan artinya muncul jika ditekan. Halaman [Memilih algoritma](https://ridsonap.github.io/learn-bayesian/#pilih) merangkum kapan memakai yang mana, istilah, dan semua rujukan.
 
 Tampilannya mengikuti tema terang atau gelap di perangkat. Tombol bulan atau matahari di sebelah judul (di HP, di sebelah menu modul) menggantinya, dan pilihan itu diingat di browser.
 
@@ -46,6 +47,9 @@ node build.mjs
 # cocokkan hitungan JavaScript dengan R (memerlukan posterior dan jsonlite)
 Rscript tests/check.R
 
+# uji isi: tebakan, soal, istilah, dan angka yang dikutip dari R
+node tests/content.mjs
+
 # uji pilihan tema
 node tests/theme.mjs
 ```
@@ -54,6 +58,7 @@ node tests/theme.mjs
 |---|---|
 | `src/math.js` | Distribusi, algoritma, dan data kasus |
 | `src/modules.js` | Teks, slider, dan grafik tiap modul |
+| `src/istilah.js` | Arti istilah yang muncul jika katanya ditekan |
 | `src/history.js` | Sejarah singkat dan daftar rujukan |
 | `src/chart.js`, `src/app.js`, `src/style.css` | Penggambar grafik, navigasi, dan tampilan |
 | `src/theme.js` | Pilihan tema terang dan gelap |
