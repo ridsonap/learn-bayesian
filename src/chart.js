@@ -39,7 +39,7 @@ function judulX(s, W) {
 }
 
 function drawPlot(box, s) {
-  const W = box.clientWidth, H = s.h || 300;
+  const W = box.clientWidth, H = Math.min(s.h || 300, Math.max(230, innerHeight - 110)); // lower on a phone turned sideways
   if (!W) return;
   const m = { l: s.y.wide || 62, r: 16, t: 12, b: s.x.lab ? 50 : 26 };
   if (s.y.max == null) s.y.max = 1.08 * Math.max(1e-9, ...s.layers.flatMap(l => (l.free ? [] : l.b ? l.b.map(b => b[2]) : l.p && l.t !== 'segs' ? l.p.map(p => p[1]) : [])));
@@ -49,10 +49,16 @@ function drawPlot(box, s) {
   const id = 'k' + ++chartId, xt = s.x.ticks || ticksFor(s.x.min, s.x.max, Math.max(3, Math.floor(W / 95))), yt = s.y.ticks || ticksFor(s.y.min, s.y.max, H < 200 ? 3 : 5);
   let g = '';
   for (const t of yt) g += `<path d="M${B.l} ${num(Y(t.v))}H${B.r}" style="stroke:var(--grid)"/><text class="tick" x="${B.l - 8}" y="${num(Y(t.v) + 4.5)}" text-anchor="end">${t.label}</text>`;
-  for (const t of xt) g += `<text class="tick" x="${num(X(t.v))}" y="${B.b + 19}" text-anchor="middle">${t.label}</text>`;
+  let akhir = -99; // of the last label; one that would almost touch it is left out
+  for (const t of xt) {
+    const x = X(t.v), separuh = sum([...String(t.label)].map(c => (/\d/.test(c) ? 3.8 : 2.2)));
+    if (x - separuh < akhir + 4) continue;
+    akhir = x + separuh;
+    g += `<text class="tick" x="${num(x)}" y="${B.b + 19}" text-anchor="middle">${t.label}</text>`;
+  }
   g += `<path d="M${B.l} ${B.b}H${B.r}" style="stroke:var(--axis)"/>`;
   if (s.x.lab) { const { x, ukuran } = judulX(s, W); g += `<text class="axt" style="font-size:${num(ukuran)}px" x="${num(x)}" y="${H - 8}" text-anchor="middle">${s.x.lab}</text>`; }
-  if (s.y.lab) g += `<text class="axt" transform="translate(13 ${(B.t + B.b) / 2}) rotate(-90)" text-anchor="middle">${s.y.lab}</text>`;
+  if (s.y.lab) g += `<text class="axt" transform="translate(13 ${Math.max((B.t + B.b) / 2, 3.5 * s.y.lab.length)}) rotate(-90)" text-anchor="middle">${s.y.lab}</text>`; // a long one moves down
   g += `<clipPath id="${id}"><rect x="${B.l}" y="${B.t - 6}" width="${B.r - B.l}" height="${B.b - B.t + 6}"/></clipPath><g clip-path="url(#${id})">`;
   for (const l of s.layers) g += `<g style="${col(l)}">${MARK[l.t](l, X, Y, B)}</g>`;
   g += '</g>';

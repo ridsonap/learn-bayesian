@@ -41,7 +41,7 @@ function halamanModul(m) {
   <nav class="jump wrap" aria-label="Bagian halaman">${bagian.map(([k, t]) => `<button data-go="${k}">${t}</button>`).join('')}</nav>
   <section id="s-cerita" class="wrap"><h2>Cerita</h2><div class="text">${m.cerita}</div></section>
   <section id="s-ide" class="wrap" style="padding-top:0"><h2>Ide dan rumus</h2><div class="text">${m.ide}</div></section>
-  <section id="s-lab" class="lab"><div class="wrap"><h2>Lab</h2><div class="labgrid">
+  <section id="s-lab" class="lab"><div class="wrap"><h2>Lab</h2><p class="petunjuk">Usap ke samping untuk pengaturan lain.</p><div class="labgrid">
     <div class="ctl">${m.jalan ? '<div class="btns"><button class="b main" id="putar">Putar</button><button class="b" id="satu">Satu langkah</button></div>' : ''}${m.kontrol.map(c => slider(m, c)).join('')}
       <div class="btns">${acak ? '<button class="b" id="acak">Acak ulang</button>' : ''}<button class="b" id="reset">Kembalikan nilai awal</button></div></div>
     <div><div class="nums"></div><p class="say" aria-live="polite"></p><div class="charts">${m.grafik.map(g => chartShell(g, g.full)).join('')}</div></div>
@@ -81,7 +81,7 @@ function halamanModul(m) {
     figs.forEach((f, k) => renderChart(f, m.grafik[k], S, R));
   }
   let frame = 0;
-  const soon = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
+  const soon = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { if (redraw === update) update(); }); }; // the reader may have left the page
   const stop = () => { clearInterval(timer); timer = null; const b = $('#putar'); if (b) b.textContent = 'Putar'; };
 
   for (const c of m.kontrol) if (!c.acak) $(`[data-k="${c.k}"]`).addEventListener('input', e => {
@@ -89,6 +89,10 @@ function halamanModul(m) {
     const v = c.opsi ? e.target.value : c.log ? 10 ** +e.target.value : +e.target.value;
     S[c.k] = c.log ? +v.toPrecision(3) : v; soon();
   });
+  // Android sets a slider where a finger lands. If that finger turns out to scroll the page, the old value comes back
+  let semula = null;
+  $('.ctl').addEventListener('pointerdown', e => { const k = e.target.type === 'range' && e.target.closest('[data-k]').dataset.k; semula = k ? [k, S[k]] : null; });
+  $('.ctl').addEventListener('pointercancel', () => { if (semula && S[semula[0]] !== semula[1]) { S[semula[0]] = semula[1]; update(); } });
   $('#reset').onclick = () => { stop(); Object.assign(S, awal(m)); update(); };
   if (acak) $('#acak').onclick = () => { S.seed = 1 + Math.floor(Math.random() * 1e6); update(); };
   if (m.jalan) {
@@ -102,7 +106,12 @@ function halamanModul(m) {
     };
   }
   app.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go('s-' + b.dataset.go); });
-  app.querySelectorAll('[data-efek]').forEach(b => { b.onclick = () => { stop(); Object.assign(S, awal(m), m.efek[b.dataset.efek].set); update(); go('s-lab'); }; });
+  app.querySelectorAll('[data-efek]').forEach(b => { b.onclick = () => {
+    const { set } = m.efek[b.dataset.efek], alat = $('.ctl');
+    stop(); Object.assign(S, awal(m), set); update();
+    alat.scrollLeft = $(Object.keys(set).map(k => `.ctl [data-k="${k}"]`).join())?.offsetLeft - alat.firstElementChild.offsetLeft || 0; // on phones the settings are one row
+    go('s-lab');
+  }; });
   $('#salin').onclick = async e => {
     const b = e.target, k = $('.code');
     try { await navigator.clipboard.writeText(k.value ?? r.kode); b.textContent = 'Kode tersalin'; }

@@ -64,6 +64,9 @@ node tests/runr.mjs
 
 # uji pilihan tema
 node tests/theme.mjs
+
+# uji tampilan di layar HP dan tablet, setelah halaman disusun ulang (memerlukan Google Chrome)
+node tests/hp.mjs
 ```
 
 | Berkas | Isi |

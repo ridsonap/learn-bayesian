@@ -86,7 +86,7 @@ function pasangR(bagian, id, kode) {
   $('#ubah').onclick = () => {
     const kotak = document.createElement('div');
     kotak.className = 'jalan';
-    kotak.innerHTML = `<textarea class="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" rows="${Math.min(26, asli.split('\n').length + 1)}" aria-label="Kode R yang bisa diubah"></textarea>
+    kotak.innerHTML = `<textarea class="code" wrap="off" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" rows="${Math.min(26, asli.split('\n').length + 1)}" aria-label="Kode R yang bisa diubah"></textarea>
       <p class="ket">Kode ini berjalan di browser Anda dan tidak dikirim ke mana pun. Tombol Jalankan mengunduh R dan package-nya, kira-kira 50 MB, dari webr.r-wasm.org dan repo.r-wasm.org. Browser biasanya menyimpannya untuk kunjungan berikutnya.${asli === kode ? '' : ' Bagian Stan tidak ikut, karena CmdStan tidak bisa berjalan di browser.'}${/library\(tidyverse\)/.test(asli) ? ` Di sini <code>library(tidyverse)</code> hanya memuat ${TIDY.slice(0, -1).join(', ')}, dan ${TIDY.at(-1)}.` : ''}</p>
       <div class="btns"><button class="b main" id="jalankan">Jalankan</button><button class="b" id="asli">Kembalikan kode asli</button></div>
       <p class="status" role="status"></p><div class="out" id="hasil" hidden><h3>Hasil kode Anda</h3><pre tabindex="0"></pre></div>`;
@@ -94,13 +94,14 @@ function pasangR(bagian, id, kode) {
     const teks = $('textarea'), tombol = $('#jalankan'), lapor = t => { $('.status').textContent = t; };
     teks.value = KODE[id] ?? asli; teks.oninput = () => { KODE[id] = teks.value; };
     $('#asli').onclick = () => { delete KODE[id]; teks.value = asli; };
-    let giliran = 0; // stopping makes the answers of an older run arrive in vain
-    const selesai = t => { giliran++; tombol.textContent = 'Jalankan'; lapor(t); };
+    let giliran = 0, layar; // stopping makes the answers of an older run arrive in vain
+    const selesai = t => { giliran++; layar?.then(l => l?.release()); tombol.textContent = 'Jalankan'; lapor(t); };
     const gugur = t => { $('#hasil').hidden = true; selesai(t); }; // no result, so the one on screen is out of date
     tombol.onclick = async () => {
       if (tombol.textContent === 'Hentikan') { sesi?.tutup(); return gugur('Dihentikan. R dimuat lagi jika Anda menekan Jalankan.'); }
       const g = ++giliran, mulai = Date.now(), wadah = $('#hasil'), pre = wadah.querySelector('pre');
       tombol.textContent = 'Hentikan';
+      layar = navigator.wakeLock?.request('screen').catch(() => null); // loading can take a minute on a phone, and a dark screen pauses it
       try {
         const { baris, gambar } = await jalankanR(teks.value, t => { if (g === giliran) lapor(t); });
         if (g !== giliran) return;

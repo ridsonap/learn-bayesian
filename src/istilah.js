@@ -114,9 +114,12 @@ function bukaArti(b) {
   tutupArti(); arti = b; b.setAttribute('aria-expanded', 'true');
   const [nama, apa] = ISTILAH[b.dataset.i], wadah = document.querySelector('.arti');
   wadah.innerHTML = `<p><b>${nama}</b>${apa}</p>`;
-  const k = wadah.firstChild, r = [...b.getClientRects()].pop(), t = k.offsetHeight + 8, naik = r.bottom + t > innerHeight && r.top - t > 60;
+  // Below the word, or above it if there is more room, and never outside the screen
+  const k = wadah.firstChild, r = [...b.getClientRects()].pop(), t = k.offsetHeight + 8;
+  const bilah = document.querySelector('.jump')?.getBoundingClientRect(), atas = bilah?.top <= 0 ? Math.max(8, bilah.bottom) : 8, bawah = innerHeight - 4;
+  const naik = r.bottom + t > bawah && r.top - atas > bawah - r.bottom;
   k.style.left = scrollX + clamp(r.left - 14, 12, document.documentElement.clientWidth - k.offsetWidth - 12) + 'px';
-  k.style.top = scrollY + (naik ? r.top - t : r.bottom + 8) + 'px';
+  k.style.top = scrollY + Math.max(atas, Math.min(naik ? r.top - t : r.bottom + 8, bawah - k.offsetHeight)) + 'px';
 }
 
 function pasangArti() {
