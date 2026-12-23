@@ -1,4 +1,4 @@
-/* Content of the eleven modules. Every number in the text is computed, never typed twice. */
+/* Content of the twelve modules, and of the page where all methods share one question. Every number in the text is computed, never typed twice. */
 const w = (c, t) => `<span class="w" style="--c:var(--${c})">${t}</span>`;
 const PRIOR = w('prior', 'prior'), LIK = w('data', 'likelihood'), POST = w('post', 'posterior');
 const K = KASUS;
@@ -35,6 +35,12 @@ const HAMA = (() => {
   for (const a of gx) for (const b of gy) { const p = Math.exp(lpHama([a, b])); q += p; ma += p * a; mb += p * b; }
   return { xs, ys, z, T, a: ma / q, b: mb / q, segs: [0.5, 0.95].map(p => contourSegs(z, xs, ys, massLevel(z, p))) };
 })();
+// Weekly counts: both models are worked out once. Fake weeks are sorted into bins at 1, 3, 10, 30 and so on
+const PEKAN = {}, pekan = nb => (PEKAN[nb] ??= countModel(K.pekan, nb)), WARGA = 30000;
+const kurang = (nb, pusat, s, stok) => { const M = pekan(nb), p = countWeights(M, pusat, s); return 1 - sum(M.map((r, i) => p[i] * sum(r.pmf.slice(0, stok + 1)))); };
+const WADAH = [0, 1, 2, 3, 4, 5].flatMap(d => [10 ** d, 3 * 10 ** d]).map((lo, i, a) => { const hi = a[i + 1] ?? 1e6; return { lo, hi, x0: Math.log10(lo), x1: Math.log10(hi), nama: `${fmt(lo, 0)} sampai ${fmt(hi - 1, 0)}` }; });
+WADAH.unshift({ lo: 0, hi: 1, x0: -.95, x1: -.35, nama: '0' }); WADAH.push({ lo: 1e6, hi: Infinity, x0: 6, x1: 6.5, nama: '1 juta atau lebih' });
+const sering = p => (p < .001 ? 'hampir tidak pernah' : p > .6 ? 'di sebagian besar pekan' : `sekitar sekali dalam ${fmt(1 / p, 0)} pekan`);
 const heat = {};
 function hamaImage() {
   const c = getComputedStyle(document.documentElement).getPropertyValue('--post'), probe = Object.assign(document.createElement('i'), { style: 'color:var(--post)' });
@@ -706,6 +712,106 @@ jika R-hat ≥ 1,01 atau ESS < 400:
 },
 /* ---------------------------------------------------------------- 11 */
 {
+  id: 'cek', grup: 'Pemodelan', nama: 'Memeriksa prior dan model', r: '09b_cek_model', tanya: 'Bagaimana tahu prior dan modelnya masuk akal?',
+  cerita: `<p>Sebuah puskesmas melayani <b>${fmt(WARGA, 0)} warga</b>. Tiap pasien keracunan makanan memerlukan satu paket infus, dan stoknya cukup untuk <b>5 pasien per pekan</b>. Dalam 12 pekan terakhir, jumlah pasiennya ${K.pekan.slice(0, -1).join(', ')}, dan ${K.pekan.at(-1)}. Rata-ratanya ${fmt(mean(K.pekan), 0)} per pekan.</p><p>Seorang staf memakai model Poisson dan melaporkan bahwa stok itu kurang <b>${sering(kurang(false, 3, 1, 5))}</b>. Padahal dalam 12 pekan tadi saja sudah ${K.pekan.filter(v => v > 5).length} kali kurang. Layakkah laporannya dipercaya?</p>`,
+  ide: `<p>Hitungan yang teliti tetap memberi jawaban keliru jika ${PRIOR} atau modelnya tidak masuk akal. Keduanya bisa diperiksa dengan alat yang sama, yaitu <b>data tiruan</b>. Suruh model mengarang data, lalu nilai karangannya.</p><div class="eq">prior predictive check: ${PRIOR} → data tiruan → cocok dengan akal sehat?<br>posterior predictive check: ${POST} → data tiruan → cocok dengan ${w('data', 'data asli')}?</div><p>Model Poisson menganggap pasien datang sendiri-sendiri, dengan rata-rata λ per pekan. Keracunan makanan sering datang berombongan, misalnya setelah satu hajatan. Distribusi binomial negatif mengizinkan itu lewat satu angka tambahan, k. Makin kecil k, makin bergerombol.</p><p>R-hat dan ESS di modul sebelumnya memeriksa hitungannya. Yang diperiksa di sini adalah modelnya.</p>`,
+  kontrol: [
+    { k: 'model', label: 'Model', opsi: [['poisson', 'Poisson'], ['nb', 'Binomial negatif']], val: 'poisson' },
+    { k: 'pusat', label: 'Pusat prior λ', ket: 'Dugaan pasien per pekan sebelum melihat data', min: 0.3, max: 30, val: 3, ...logSlider(1) },
+    { k: 's', label: 'Lebar prior', ket: 'Simpangan baku di skala log. Dengan 1, λ bisa sekitar 7 kali lebih kecil atau lebih besar', min: 0.1, max: 10, val: 1, ...logSlider(1) },
+    { k: 'stok', label: 'Stok infus per pekan', min: 1, max: 15, step: 1, val: 5, fmt: v => fmt(v, 0) + ' paket' },
+    { k: 'seed', acak: true, val: 1 },
+  ],
+  hitung(S) {
+    const nb = S.model === 'nb', M = pekan(nb), Q = countPosterior(M, S.pusat, S.s), r = rng(S.seed), r2 = rng(S.seed + 7e6);
+    const semu = Array.from({ length: 4000 }, () => countDraw(S.pusat * Math.exp(S.s * r.n()), nb ? Math.exp(r.n()) : Infinity, r));
+    return { Q, wadah: WADAH.map(b => ({ ...b, bagian: mean(semu.map(v => +(v >= b.lo && v < b.hi))) })), mustahil: mean(semu.map(v => +(v > WARGA))),
+      kosong: Q.emptyFrom(6), ramai: Q.busiestFrom(9), kurang: Q.over(S.stok), tiruan: [1, 2, 3].map(() => replicateWeeks(M, Q.p, 12, r2)) };
+  },
+  angka(S, R) {
+    const uji = ok => (ok ? ['ok', 'Lolos'] : ['no', 'Tidak lolos']), wajar = p => uji(p >= .05 && p <= .95);
+    return [[pct(R.kurang), `peluang stok ${S.stok} paket kurang dalam sepekan`], [pct(R.mustahil), 'pekan tiruan dari prior dengan pasien melebihi jumlah warga', uji(R.mustahil < .01)], [pct(R.kosong), 'data tiruan dari posterior dengan 6 pekan kosong atau lebih', wajar(R.kosong)], [pct(R.ramai), 'data tiruan dari posterior dengan pekan teramai 9 pasien atau lebih', wajar(R.ramai)]];
+  },
+  kata(S, R) {
+    const n = [R.kosong, R.ramai].filter(p => p >= .05 && p <= .95).length;
+    return `${R.mustahil >= .01 ? `Menurut prior ini, ${pct(R.mustahil, 0)} pekan berisi pasien lebih banyak daripada seluruh warga. ` : ''}${n === 2 ? `Kedua ciri data asli biasa muncul di data tiruannya. Menurut model ini, stok ${S.stok} paket kurang ${sering(R.kurang)}.` : `${n ? 'Satu ciri lolos, satu lagi tidak' : 'Kedua ciri data asli jarang muncul di data tiruannya'}. Model ini belum bisa meniru datanya, jadi peluang ${pct(R.kurang)} belum layak dipakai.`}`;
+  },
+  grafik: [
+    { judul: 'Pekan tiruan dari prior', full: true, baca: `<b>Sumbu&nbsp;X</b>: pasien dalam satu pekan tiruan. Skalanya berlipat, jadi jarak dari 1 ke 10 sama dengan jarak dari 10 ke 100. <b>Sumbu&nbsp;Y</b>: bagian dari 4.000 pekan tiruan. Data asli belum dipakai di sini. Tanyakan pada diri sendiri apakah pekan seperti ini mungkin terjadi di tempat dengan ${fmt(WARGA, 0)} warga.`,
+      spec: (S, R) => ({ h: 270, x: { min: -1, max: 6.6, lab: 'Pasien dalam satu pekan tiruan', ticks: [[-.65, '0'], [0, '1'], [1, '10'], [2, '100'], [3, '1.000'], [Math.log10(WARGA), fmt(WARGA, 0)], [6, '1 juta']].map(([v, label]) => ({ v, label })) }, y: { lab: 'Bagian pekan (%)' },
+        tip: x => { const b = R.wadah.find(q => x >= q.x0 && x < q.x1); return b && [['Pasien', b.nama], ['Bagian pekan', pct(b.bagian)]]; },
+        table: () => ({ head: ['Pasien dalam sepekan', 'Bagian pekan tiruan'], rows: R.wadah.map(b => [b.nama, pct(b.bagian)]) }),
+        layers: [[false, 'prior', 'Pekan tiruan dari prior'], [true, 'bad', 'Pasien lebih banyak daripada semua warga']].map(([lebih, c, name]) => ({ t: 'bars', c, name, o: .6, b: R.wadah.filter(b => b.lo >= WARGA === lebih).map(b => [b.x0, b.x1, 100 * b.bagian]) })).concat({ t: 'v', x: Math.log10(WARGA), label: 'semua warga' }) }) },
+    { judul: 'Data asli di antara data tiruan', full: true, baca: '<b>Sumbu&nbsp;X</b>: pekan ke berapa. <b>Sumbu&nbsp;Y</b>: banyaknya pasien. Titik di garis dasar berarti tidak ada pasien pada pekan itu, dan garis putus-putus adalah stoknya. Tiga gambar abu-abu dikarang model setelah mempelajari data. Jika modelnya cocok, data asli tidak tampak berbeda sendiri. Tekan “Acak ulang” untuk melihat karangan lain.',
+      spec(S, R) {
+        const semua = [K.pekan, ...R.tiruan], max = 1.25 * Math.max(9, ...semua.flat());
+        return semua.map((y, i) => ({ h: 170, title: i ? `Data tiruan ${i}` : 'Data asli', x: { min: .4, max: 12.6, lab: 'Pekan ke-', ticks: [1, 3, 5, 7, 9, 11].map(v => ({ v, label: v })) }, y: { min: 0, max, lab: 'Pasien' },
+          tip: x => { const j = clamp(Math.round(x), 1, 12); return [['Pekan ke-', j], ['Pasien', y[j - 1]]]; },
+          table: () => ({ head: ['Pekan ke-', 'Data asli', 'Tiruan 1', 'Tiruan 2', 'Tiruan 3'], rows: K.pekan.map((_, j) => [j + 1, ...semua.map(v => v[j])]) }),
+          layers: [{ t: 'bars', c: i ? 'algo' : 'data', o: i ? .45 : .8, name: i ? 'Data tiruan dari posterior' : 'Data asli', b: y.map((v, j) => [j + .62, j + 1.38, v]) }, { t: 'dots', c: i ? 'algo' : 'data', r: 2.5, ring: false, p: y.flatMap((v, j) => (v ? [] : [[j + 1, 0]])) }, { t: 'h', y: S.stok }, { t: 'line', sw: 0, p: [[.6, max]], at: [.6, .86 * max], right: 1, label: i ? `Data tiruan ${i}` : 'Data asli' }] }));
+      } },
+    { judul: 'Seberapa biasa data asli menurut modelnya', full: true, baca: '<b>Sumbu&nbsp;X</b>: ciri yang diperiksa. Gambar pertama memeriksa banyaknya pekan kosong, gambar kedua pekan teramainya. <b>Sumbu&nbsp;Y</b>: seberapa sering data tiruan menghasilkan nilai itu. Batang gelap menghitung data tiruan yang nilainya sama dengan data asli atau lebih. Jika jumlahnya di bawah 5% atau di atas 95%, data asli terlalu aneh untuk model ini.',
+      spec(S, R) {
+        let c = 0; const ujung = Math.max(14, R.Q.busiest.findIndex(p => (c += p) > .97) + 1 || 60), table = () => ({ head: ['Nilai', 'Peluang untuk pekan kosong', 'Peluang untuk pekan teramai'], rows: R.Q.busiest.slice(0, ujung + 1).map((p, j) => [j, j < 13 ? pct(R.Q.empty[j]) : '–', pct(p)]) });
+        return [['Pekan tanpa pasien, dari 12 pekan', R.Q.empty, 6, 12], ['Pasien di pekan teramai', R.Q.busiest, 9, ujung]].map(([lab, p, asli, hi]) => ({ h: 230, table, title: lab, x: { min: -.6, max: hi + .6, lab }, y: { lab: 'Data tiruan (%)', max: 125 * Math.max(...p.slice(0, hi + 1)) },
+          tip: x => { const j = clamp(Math.round(x), 0, hi); return [[lab, j], ['Data tiruan', pct(p[j])], ['Sebanyak itu atau lebih', pct(1 - sum(p.slice(0, j)))]]; },
+          layers: [[false, .28, 'Di bawah data asli'], [true, .8, 'Sama dengan data asli atau lebih']].map(([lebih, o, name]) => ({ t: 'bars', c: 'post', o, name, b: p.slice(0, hi + 1).map((v, j) => [j - .5, j + .5, 100 * v]).filter((_, j) => j >= asli === lebih) })).concat({ t: 'v', c: 'data', x: asli, label: `data asli: ${asli}` }) }));
+      } },
+    { judul: 'Jawabannya jika priornya lain', full: true, baca: '<b>Sumbu&nbsp;X</b>: pusat prior λ, dari 0,3 sampai 30 pasien per pekan. <b>Sumbu&nbsp;Y</b>: peluang stok kurang dalam sepekan. Garis yang datar berarti jawabannya tidak banyak bergantung pada pusat priornya. Jarak antara kedua garis menunjukkan pengaruh pilihan model.',
+      spec(S, R) {
+        const xs = seq(Math.log10(.3), Math.log10(30), 41), garis = nb => xs.map(x => [x, 100 * kurang(nb, 10 ** x, S.s, S.stok)]), a = garis(false), b = garis(true), asli = 100 * mean(K.pekan.map(v => +(v > S.stok)));
+        return { h: 270, x: { min: xs[0], max: xs[40], lab: 'Pusat prior λ (pasien per pekan)', ticks: [.3, 1, 3, 10, 30].map(v => ({ v: Math.log10(v), label: fmt(v, v < 1 ? 1 : 0) })) }, y: { min: 0, max: Math.min(105, 1.2 * Math.max(asli, 5, ...a.concat(b).map(q => q[1]))), lab: 'Peluang stok kurang (%)' },
+          tip: x => [['Pusat prior λ', fmt(10 ** x, 1)], ...[['Poisson', false], ['Binomial negatif', true]].map(([n, nb]) => [n, pct(kurang(nb, 10 ** x, S.s, S.stok))])],
+          table: () => ({ head: ['Pusat prior λ', 'Poisson', 'Binomial negatif'], rows: [.3, 1, 3, 9, 15, 30].map(c => [fmt(c, 1), pct(kurang(false, c, S.s, S.stok)), pct(kurang(true, c, S.s, S.stok))]) }),
+          layers: [{ t: 'line', c: 'post', sw: 2.5, dash: 1, name: 'Poisson', p: a }, { t: 'line', c: 'post', sw: 3, name: 'Binomial negatif', p: b }, { t: 'h', c: 'data', y: asli, name: 'Bagian pekan asli yang melebihi stok' }, { t: 'dots', r: 6, name: 'Pengaturan sekarang', p: [[Math.log10(S.pusat), 100 * R.kurang]] }] };
+      } },
+  ],
+  ukur: { kurang: ['peluang stok kurang', R => R.kurang, v => pct(v), dekat(.01)], kosong: ['data tiruan dengan 6 pekan kosong atau lebih', R => R.kosong, v => pct(v), dekat(.02)], ramai: ['data tiruan dengan pekan teramai 9 pasien atau lebih', R => R.ramai, v => pct(v), dekat(.02)], mustahil: ['pekan tiruan yang melebihi jumlah warga', R => R.mustahil, v => pct(v), dekat(.01)] },
+  efek: [
+    { ubah: 'Ganti model ke binomial negatif', set: { model: 'nb' }, lihat: ['kurang', 'kosong', 'ramai'], kenapa: 'Model ini mengizinkan pasien datang bergerombol, sehingga pekan kosong dan pekan yang sangat ramai sama-sama lebih sering. Kedua ciri data asli kini biasa muncul di data tiruannya.' },
+    { ubah: 'Prior sangat lebar: 10', set: { s: 10 }, lihat: ['kurang', 'mustahil'], kenapa: 'Data 12 pekan cukup untuk mengalahkan prior ini, jadi jawabannya hampir sama. Tetapi prior yang dikira netral itu menganggap pekan dengan pasien melebihi jumlah warga sebagai hal biasa. Jika datanya lebih sedikit, anggapan seperti itu bisa ikut terbawa ke jawabannya.' },
+    { ubah: 'Prior yakin tetapi keliru: pusat 0,5 dan lebar 0,1', set: { pusat: 0.5, s: 0.1 }, lihat: ['kurang', 'kosong', 'ramai'], kenapa: 'Prior sesempit ini hampir tidak bergeser oleh data. Cek pekan kosong lolos, karena dugaan pasien yang sedikit memang menghasilkan banyak pekan kosong. Yang menangkap masalahnya adalah cek pekan teramai. Karena itu, periksa lebih dari satu ciri.' },
+    { ubah: 'Prior lain yang wajar: pusat 9', set: { pusat: 9 }, lihat: ['kurang', 'ramai'], kenapa: 'Jawabannya tidak bergantung pada pilihan prior yang wajar, dan itu baik. Tetapi modelnya masih Poisson dan ceknya masih gagal. Jawaban yang stabil belum tentu benar.' },
+  ],
+  pseudo: `# 1. sebelum melihat data
+ulangi 4.000 kali:
+    λ ← exp( Normal(log {pusat}, {s}) )              # satu nilai dari prior
+    tiruan ← satu pekan dari model {model}
+jika banyak tiruan yang mustahil: perbaiki priornya
+
+# 2. setelah melihat data
+ulangi 10.000 kali:
+    λ ← satu nilai dari posterior
+    tiruan ← 12 pekan dari model {model}
+    catat banyaknya pekan kosong dan pasien di pekan teramai
+jika ciri data asli jarang muncul: ganti modelnya
+
+# 3. baru menjawab
+P(kurang) ← bagian pekan tiruan yang butuh lebih dari {stok} paket
+ulangi dengan prior lain yang wajar, lalu laporkan kisarannya`,
+  catatan: 'Untuk binomial negatif, k juga diberi prior: log k ~ Normal(0, 1). Di R, <code>pp_check()</code> dari <code>brms</code> menggambar langkah kedua, dan <code>sample_prior = \'only\'</code> menjalankan langkah pertama. Untuk model buatan sendiri, <code>ppc_stat()</code> dari <code>bayesplot</code> membandingkan satu ciri data asli dengan data tiruannya.',
+  solusi(R) {
+    const nb = p => kurang(true, 3, 1, p), cukup = seq(1, 50, 50).find(c => nb(c) < .05);
+    return { langkah: ['Periksa priornya dulu, tanpa data. Pada keluaran R, simpangan 1 memberi pekan tiruan dengan median 3 pasien, dan 97,5% pekannya paling banyak 22 pasien. Itu masuk akal. Dengan simpangan 10, 17,3% pekannya melebihi 30.000 pasien.', 'Hitung posterior model Poisson, lalu buat 10.000 data tiruan. Pada keluaran R, hanya 1,1% yang punya 6 pekan kosong atau lebih, dan hanya 0,5% yang pekan teramainya mencapai 9 pasien. Data asli terlalu bergerombol untuk model ini, jadi peluang 2,2% tadi tidak layak dipakai.', 'Ganti modelnya dengan binomial negatif. Pada keluaran R, kedua ciri itu muncul di 47,2% dan 51,3% data tiruan, dan peluang stok kurang menjadi 13,4%.', 'Coba prior lain yang wajar. Pada keluaran R, pusat 1 memberi 10,3% dan pusat 9 memberi 17,5%. Angkanya bergeser, tetapi keputusannya sama.'],
+      jawab: `Laporan itu tidak layak dipercaya. Stok 5 paket kurang ${sering(nb(5))}, padahal model Poisson menyebut ${sering(R.kurang)}. Supaya peluangnya di bawah 5%, sediakan ${cukup} paket. Datanya baru 12 pekan, jadi terus catat dan hitung ulang.` };
+  },
+  kuis: [
+    { q: 'Seorang teman memakai prior yang sangat lebar supaya netral. Data tiruannya sering berisi jutaan pasien. Apa artinya?', benar: 1, opsi: [
+      ['Priornya aman, karena data akan menghapus pengaruhnya', 'Itu hanya terjadi jika datanya cukup banyak. Dengan sedikit data, nilai yang mustahil ikut mendapat peluang.'],
+      ['Priornya menganggap kejadian mustahil sebagai hal biasa', 'Prior yang lebar juga membawa anggapan. Data tiruan memperlihatkannya dalam satuan yang bisa dinilai, yaitu jumlah pasien.'],
+      ['Komputernya salah menghitung', 'Hitungannya benar. Yang perlu diperbaiki adalah prior yang dimasukkan.']] },
+    { q: 'Ciri data asli biasa muncul di data tiruan dari posterior. Apa yang boleh disimpulkan?', benar: 2, opsi: [
+      ['Modelnya benar', 'Model lain juga bisa lolos. Cek ini bisa menunjukkan ketidakcocokan, tetapi tidak bisa membuktikan bahwa modelnya benar.'],
+      ['Algoritmanya sudah konvergen', 'Itu diperiksa dengan R-hat dan ESS. Data tiruan menilai modelnya.'],
+      ['Modelnya belum terbukti salah untuk ciri yang diperiksa', 'Ciri lain, misalnya pola musiman, bisa saja tidak tertiru. Pilih ciri yang penting untuk keputusannya.']] },
+    { q: 'Data tiruan dari posterior hampir tidak pernah menyerupai data asli. Apa langkah berikutnya?', benar: 0, opsi: [
+      ['Cari model yang bisa meniru ciri yang hilang', 'Ketidakcocokannya menunjukkan apa yang kurang. Di kasus ini, modelnya perlu mengizinkan pasien datang bergerombol.'],
+      ['Tambah iterasi MCMC', 'Iterasi tambahan membuat hitungannya lebih teliti, tetapi modelnya tetap tidak cocok.'],
+      ['Buang pekan yang terlalu ramai', 'Pekan ramai itulah yang menghabiskan stok. Membuangnya membuat model tampak cocok, sedangkan risikonya tersembunyi.']] },
+  ],
+},
+/* ---------------------------------------------------------------- 12 */
+{
   id: 'hierarki', grup: 'Pemodelan', nama: 'Model hierarkis', r: '10_hierarkis', tanya: 'Bagaimana daerah bersampel kecil meminjam kekuatan dari daerah lain?',
   cerita: `<p>Kabupaten ingin memprioritaskan kecamatan termiskin. Survei mencakup sepuluh kecamatan dengan ukuran sampel sangat berbeda. Kecamatan <b>Sukamaju</b> tercatat miskin <b>33,3%</b>, tertinggi dari semuanya, tetapi angka itu hanya berasal dari <b>12 rumah tangga</b>.</p><p>Layakkah Sukamaju langsung ditempatkan di urutan pertama? <small>Data ini fiktif. Standard error-nya sudah dihaluskan dengan proporsi gabungan, karena SE langsung dari sampel sekecil itu tidak stabil.</small></p>`,
   ide: `<p>Ada dua pilihan ekstrem: percaya pada tiap angka apa adanya, atau menganggap semua kecamatan sama. Model hierarkis mengambil jalan tengah: tiap angka ditarik ke arah rata-rata, dan datanya sendiri yang menentukan seberapa jauh. Tarikan ini disebut <i>shrinkage</i>.</p><div class="eq">${w('data', 'y langsungᵢ')} ~ Normal(θᵢ, SEᵢ) &nbsp; ${w('prior', 'θᵢ')} ~ Normal(μ, τ)<br>${w('post', 'estimasiᵢ')} = γᵢ × yᵢ + (1 − γᵢ) × μ, dengan γᵢ = τ² ÷ (τ² + SEᵢ²)</div><p>τ (tau) adalah keragaman antarkecamatan yang sebenarnya. Ini bentuk paling sederhana dari model Fay–Herriot dalam <i>small area estimation</i>; dengan kovariat, μ diganti menjadi xᵢβ.</p>`,
@@ -776,6 +882,62 @@ estimasiᵢ ← Σ p(τ) × θᵢ(τ)                 # rata-rata atas semua τ`
   ],
 },
 ];
+
+// One question for every method. Built like a module, but without pseudocode, history or questions.
+const CARA = [
+  { id: 'grid', nama: 'Grid', pendek: 'Grid', baca: (S, R) => `Prior × likelihood dihitung di ${fmt(R.N, 0)} titik berjarak sama, lalu dibagi totalnya.` },
+  { id: 'direct', nama: 'Sampel langsung', pendek: 'Sampel langsung', baca: (S, R) => `${fmt(R.N, 0)} angka acak diambil langsung dari Beta(${R.a}, ${R.b}).` },
+  { id: 'importance', nama: 'Importance sampling', pendek: 'Importance', baca: (S, R, c) => `${fmt(R.N, 0)} angka acak diambil dari prior, lalu diberi bobot sesuai likelihood. Nilainya setara dengan ${nilaiEss(c.ess)} sampel bebas.` },
+  { id: 'laplace', nama: 'Laplace', pendek: 'Laplace', baca: () => 'Kurva normal diletakkan di puncak posterior pada skala logit, lalu digambar lagi pada skala θ. Cara ini tidak memakai N.' },
+  { id: 'metropolis', nama: 'Metropolis–Hastings', pendek: 'Metropolis', baca: (S, R, c) => `${fmt(R.N, 0)} langkah setelah 100 langkah pemanasan. Langkah yang berurutan mirip satu sama lain, sehingga nilainya setara dengan ${nilaiEss(c.ess)} sampel bebas.` },
+  { id: 'hmc', nama: 'Hamiltonian Monte Carlo', pendek: 'HMC', baca: (S, R, c) => `Juga ${fmt(R.N, 0)} langkah setelah pemanasan, tetapi dipandu gradien. Nilainya setara dengan ${nilaiEss(c.ess)} sampel bebas${c.ess > 1.05 * R.N ? ', lebih banyak daripada langkahnya, karena langkah yang berurutan cenderung jatuh di sisi yang berlawanan' : ''}.` },
+];
+const poin = (v, d = 1) => fmt(100 * v, d) + ' poin', bertanda = v => (v > 0 ? '+' : '') + fmt(100 * v, Math.abs(v) < .001 ? 2 : 1);
+const tumpuk = (x, w, n) => { const b = Array(n).fill(0); x.forEach((v, i) => { b[Math.min(n - 1, Math.floor(v * n))] += w ? w[i] : 1 / x.length; }); return b.map((v, i) => [i / n, (i + 1) / n, v * n]); };
+const SATU = {
+  id: 'semua', nama: 'Satu soal, semua cara', r: '11_satu_soal', tanya: 'Apakah semua algoritma menemukan posterior yang sama?',
+  cerita: `<p>Tiap modul punya ceritanya sendiri, sehingga hasilnya sulit dibandingkan. Di sini semua cara mengerjakan <b>soal yang sama</b>, yaitu soal desa di modul <a href="#beta">Prior ke posterior</a>. Dari 20 rumah tangga, 9 tidak punya sanitasi layak, dan priornya Beta(2, 8). Berapa peluang bahwa proporsi di seluruh desa melebihi 30%?</p><p>Soal ini dipilih karena ada rumusnya. Setiap cara bisa dinilai dari seberapa jauh jawabannya meleset dari rumus itu.</p>`,
+  ide: `<p>Semuanya mencari ${POST} yang sama, yaitu ${PRIOR} dikali ${LIK}. Yang berbeda adalah apa yang mereka perlukan, dan dari mana galatnya berasal.</p><div class="eq">${POST} = Beta(2 + 9, 8 + 11) = Beta(11, 19)<br>P(θ > 30%) = luas posterior di atas 30%</div><p>Grid dan Laplace tidak memakai angka acak, jadi hasilnya selalu sama jika diulang. Empat cara lain memakai angka acak, jadi hasilnya bergeser sedikit setiap kali diulang.</p><p>Gibbs sampling tidak ikut. Jika parameternya hanya satu, Gibbs sama saja dengan sampel langsung.</p>`,
+  kontrol: [
+    { k: 'N', label: 'N, banyak titik atau sampel', ket: 'Sama untuk semua cara, kecuali Laplace', min: 10, max: 10000, val: 1000, ...logSlider(0) },
+    { k: 'y', label: 'Tanpa sanitasi layak', ket: 'Dari 20 rumah tangga', min: 0, max: 20, step: 1, val: 9, fmt: v => fmt(v, 0) },
+    { k: 'seed', acak: true, val: 1 },
+  ],
+  hitung(S) {
+    const N = Math.round(S.N), P = sharedProblem(S.y, 20, .3, N, S.seed), cara = CARA.map(c => ({ ...c, ...P[c.id], lazim: P[c.id].se, selisih: P[c.id].p - P.exact })), p = cara.map(c => c.p);
+    return { ...P, N, cara, min: Math.min(...p), max: Math.max(...p) };
+  },
+  angka: (S, R) => [[pct(R.exact), 'jawaban eksak dari rumus'], [`${fmt(100 * R.min, 1)}–${pct(R.max)}`, 'rentang keenam jawaban'], [poin(R.direct.se), 'galat baku sampel langsung'], [poin(Math.abs(R.laplace.p - R.exact)), 'selisih Laplace, tidak bergantung pada N']],
+  kata(S, R) {
+    if (R.importance.ess < Math.min(100, R.N / 10)) return `Prior dan data bertentangan. Importance sampling di sini mengambil sampelnya dari prior, dan hanya sedikit yang jatuh di daerah posterior: ${fmt(R.N, 0)} sampel setara dengan ${nilaiEss(R.importance.ess)} sampel bebas. Cara lain tidak terganggu.`;
+    return `Keenam cara menjawab ${pct(R.min)} sampai ${pct(R.max)}, sedangkan rumusnya memberi ${pct(R.exact)}. ${R.N < 100 ? 'Dengan N sekecil ini, hampir semuanya masih kasar. Naikkan N dan lihat jawabannya merapat.' : R.N < 3000 ? 'Tekan “Acak ulang” untuk melihat jawaban mana yang bergeser dan mana yang tetap.' : 'Dengan N sebesar ini, yang tidak ikut membaik adalah Laplace, karena galatnya berasal dari bentuk kurvanya.'}`;
+  },
+  grafik: [
+    { judul: 'Enam jawaban untuk pertanyaan yang sama', full: true, baca: '<b>Sumbu&nbsp;X</b>: peluang bahwa proporsinya di atas 30%. <b>Sumbu&nbsp;Y</b>: cara menghitungnya. Titik adalah jawaban tiap cara. Untuk cara yang memakai angka acak, garisnya memuat sekitar 95% jawaban jika hitungannya diulang. Untuk grid, garisnya menunjukkan meleset terjauh. Laplace tidak punya garis, karena jawabannya selalu sama.<br>Enam gambar berikutnya memakai sumbu yang sama. <b>Sumbu&nbsp;X</b>: θ, proporsi rumah tangga tanpa sanitasi layak. <b>Sumbu&nbsp;Y</b>: kepadatan peluang.',
+      spec(S, R) {
+        const jauh = Math.max(.15, 1.15 * Math.max(...R.cara.map(c => Math.abs(c.selisih)))), min = Math.max(0, R.exact - jauh), max = Math.min(1, R.exact + jauh), ujung = (c, t) => 100 * clamp(R.exact + t * (c.id === 'grid' ? 1 : 1.96) * c.lazim, 0, 1);
+        return { h: 310, x: { min: 100 * min, max: 100 * max, lab: 'P(θ > 30%), dalam persen' }, y: { min: .4, max: 6.6, lab: 'Cara', wide: 172, ticks: R.cara.map((c, i) => ({ v: 6 - i, label: `${c.pendek} <tspan style="fill:var(--ink);font-weight:600">${pct(c.p)}</tspan>` })) },
+          tip: (x, y) => { const c = R.cara[clamp(6 - Math.round(y), 0, 5)]; return [['Cara', c.nama], ['Jawaban', pct(c.p)], ['Meleset', bertanda(c.selisih) + ' poin'], ...(c.lazim ? [[c.id === 'grid' ? 'Meleset terjauh' : 'Galat baku', poin(c.lazim, c.lazim < .001 ? 2 : 1)]] : [])]; },
+          table: () => ({ head: ['Cara', 'P(θ > 30%)', 'Meleset (poin)', 'Meleset yang lazim (poin)', 'Setara sampel bebas'], rows: [['Rumus', pct(R.exact), '0', '0', '–'], ...R.cara.map(c => [c.nama, pct(c.p), bertanda(c.selisih), c.id === 'laplace' ? 'selalu sama' : (c.id === 'grid' ? 'paling jauh ' : '± ') + fmt(100 * c.lazim, c.lazim < .001 ? 2 : 1), c.ess ? nilaiEss(c.ess) : '–'])] }),
+          layers: [{ t: 'v', c: 'post', x: 100 * R.exact, name: 'Jawaban eksak dari rumus' }, { t: 'segs', sw: 4, o: .35, name: 'Kisaran jika diulang', p: R.cara.flatMap((c, i) => (c.lazim ? [[ujung(c, -1), 6 - i, ujung(c, 1), 6 - i]] : [])) }, { t: 'dots', r: 6, name: 'Jawaban tiap cara', p: R.cara.map((c, i) => [100 * c.p, 6 - i]) }] };
+      } },
+    ...CARA.map((c, i) => ({ judul: c.nama, baca: (S, R) => { const q = R.cara[i]; return `${c.baca(S, R, q)} Jawabannya ${pct(q.p)}.`; },
+      spec(S, R) {
+        const q = R.cara[i], top = betaPdf(clamp((R.a - 1) / (R.a + R.b - 2), .001, .999), R.a, R.b), sampel = b => ({ t: 'bars', o: .4, name: q.id === 'importance' ? 'Sampel yang sudah diberi bobot' : 'Sampel', b });
+        const hasil = q.id === 'grid' ? { ...(R.N > 80 ? { t: 'line', sw: 3, fill: .15 } : { t: 'stems' }), name: 'Titik grid', p: q.x.map((x, j) => [x, q.w[j] * (R.N - 1)]).filter((_, j) => j % Math.ceil(R.N / 250) === 0) } : q.id === 'laplace' ? { t: 'line', sw: 3, fill: .15, name: 'Kurva Laplace', p: line(x => (x > 0 && x < 1 ? normPdf(logit(x), q.peak, q.sd) / (x * (1 - x)) : 0), 0, 1) } : sampel(tumpuk(q.x, q.w, 20));
+        return { h: 220, x: { min: 0, max: 1, lab: 'θ, proporsi di desa', short: 'θ', ticks: [0, .25, .5, .75, 1].map(v => ({ v, label: pct(v, 0) })) }, y: { min: 0, max: 1.6 * top, lab: 'Kepadatan peluang' }, layers: [hasil, { t: 'line', c: 'post', sw: 2.5, name: 'Posterior eksak', p: line(x => betaPdf(x, R.a, R.b), 0, 1) }, { t: 'v', x: .3, label: 'batas 30%' }] };
+      } })),
+  ],
+  ukur: { laplace: ['selisih Laplace dari jawaban eksak', R => Math.abs(R.laplace.p - R.exact), v => poin(v), dekat(.002)], galat: ['galat baku sampel langsung', R => R.direct.se, v => poin(v), sekitar(.2)], grid: ['meleset terjauh grid', R => R.grid.se, v => poin(v, v < .001 ? 2 : 1), sekitar(.2)], is: ['sampel efektif importance sampling', R => R.importance.ess, nilaiEss, sekitar(.2)] },
+  efek: [
+    { ubah: 'Laplace dengan N sepuluh kali lipat: 10.000', set: { N: 10000 }, lihat: ['laplace'], kenapa: 'Laplace tidak memakai titik atau sampel, jadi N tidak berpengaruh. Galatnya berasal dari bentuk kurva normal yang tidak persis sama dengan posterior, dan baru mengecil jika datanya bertambah.' },
+    { ubah: 'Sampel langsung dengan N sepuluh kali lipat: 10.000', set: { N: 10000 }, lihat: ['galat', 'grid'], soal: { q: R0 => `Galat baku sekarang ${poin(R0.direct.se)}. Setelah diubah, galatnya menjadi kira-kira:`, opsi: ['Sepersepuluh', 'Sepertiga', 'Separuh'], benar: (R, R0) => [.1, 1 / 3, .5].reduce((a, v, i, z) => (Math.abs(R.direct.se / R0.direct.se - v) < Math.abs(R.direct.se / R0.direct.se - z[a]) ? i : a), 0) }, kenapa: 'Galat dari angka acak mengecil menurut akar dari N, dan akar dari 10 sekitar 3,2. Galat grid mengecil sebanding dengan N, sehingga grid lebih cepat teliti selama parameternya sedikit.' },
+    { ubah: 'Data bertentangan dengan prior: 18 dari 20', set: { y: 18 }, lihat: ['is'], kenapa: 'Prior menduga sekitar 20%, sedangkan datanya 90%. Sampel dari prior hampir tidak pernah jatuh di daerah posterior, sehingga jawabannya bertumpu pada segelintir sampel.' },
+    { ubah: 'N hanya 20', set: { N: 20 }, lihat: ['laplace', 'galat', 'grid'], soal: { q: () => 'Dengan 20 titik atau sampel, cara mana yang biasanya paling dekat dengan jawaban eksak?', opsi: ['Laplace', 'Grid', 'Sampel langsung'], benar: R => [Math.abs(R.laplace.p - R.exact), R.grid.se, R.direct.se].reduce((a, v, i, z) => (v < z[a] ? i : a), 0) }, kenapa: 'Laplace hanya perlu mencari puncak dan mengukur lengkungannya, jadi hasilnya tidak bergantung pada N. Cara lain masih kasar jika N sekecil ini. Begitu N besar, urutannya berbalik.' },
+  ],
+  solusi: R => ({ langkah: [`Hitung dengan rumus. Posteriornya Beta(11, 19), dan <code>pbeta()</code> memberi P(θ > 30%) = <b>${pct(R.exact)}</b>.`, 'Jalankan cara lain, masing-masing dengan 10.000 titik atau sampel. Pada keluaran R, jawabannya berada di antara 76,4% dan 78,6%.', 'Bandingkan galatnya. Pada keluaran R, grid hanya meleset 0,01 poin, dan keempat cara yang memakai angka acak meleset 0,3 sampai 0,7 poin. Jika diulang tanpa <code>set.seed()</code>, galat keempatnya akan berubah.', 'Pada keluaran R, Laplace meleset 1,6 poin. Selisih ini tidak mengecil jika N ditambah.'],
+    jawab: `Semua cara menemukan posterior yang sama: peluangnya sekitar ${pct(R.exact, 0)}. Untuk satu parameter, rumus atau grid sudah cukup. MCMC baru diperlukan ketika parameternya banyak, karena rumusnya sering tidak ada dan grid menjadi terlalu mahal.` }),
+};
 
 const PILIH = {
   tabel: [

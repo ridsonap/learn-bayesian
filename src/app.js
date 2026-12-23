@@ -6,13 +6,13 @@ let lulus = new Set(), redraw = () => {}, timer = null;
 try { lulus = new Set(JSON.parse(localStorage.getItem(KUNCI_LS) || '[]')); } catch { /* storage may be blocked */ }
 
 const nilai = (c, v) => (c.opsi ? c.opsi.find(o => o[0] === v)[1] : c.fmt ? c.fmt(v) : v);
-const grups = [...new Set(MODUL.map(m => m.grup))];
+const grups = [...new Set(MODUL.map(m => m.grup))], HALAMAN = [...MODUL, SATU], RANGKUM = [SATU, { id: 'pilih', nama: 'Memilih algoritma' }];
 const link = (id, t, extra = '') => `<a class="n" href="#${id}" data-id="${id}">${t}${extra}</a>`;
 
 function gambarNav(id) {
-  nav.innerHTML = link('mulai', 'Mulai') + grups.map(g => `<p>${g}</p>` + MODUL.filter(m => m.grup === g).map(m => link(m.id, m.nama, lulus.has(m.id) ? '<span>selesai</span>' : '')).join('')).join('') + '<p>Rangkuman</p>' + link('pilih', 'Memilih algoritma');
+  nav.innerHTML = link('mulai', 'Mulai') + grups.map(g => `<p>${g}</p>` + MODUL.filter(m => m.grup === g).map(m => link(m.id, m.nama, lulus.has(m.id) ? '<span>selesai</span>' : '')).join('')).join('') + '<p>Rangkuman</p>' + RANGKUM.map(m => link(m.id, m.nama)).join('');
   nav.querySelector(`[data-id="${id}"]`)?.setAttribute('aria-current', 'page');
-  pick.innerHTML = `<option value="mulai">Mulai</option>` + grups.map(g => `<optgroup label="${g}">${MODUL.filter(m => m.grup === g).map(m => `<option value="${m.id}">${m.nama}${lulus.has(m.id) ? ' (selesai)' : ''}</option>`).join('')}</optgroup>`).join('') + '<option value="pilih">Memilih algoritma</option>';
+  pick.innerHTML = `<option value="mulai">Mulai</option>` + grups.map(g => `<optgroup label="${g}">${MODUL.filter(m => m.grup === g).map(m => `<option value="${m.id}">${m.nama}${lulus.has(m.id) ? ' (selesai)' : ''}</option>`).join('')}</optgroup>`).join('') + `<optgroup label="Rangkuman">${RANGKUM.map(m => `<option value="${m.id}">${m.nama}</option>`).join('')}</optgroup>`;
   pick.value = id;
 }
 pick.onchange = () => { location.hash = pick.value; };
@@ -32,10 +32,10 @@ const url = d => (d.startsWith('http') ? d : d.startsWith('arXiv') ? 'https://ar
 const cite = k => { const [t, d] = REF[k], s = t.match(/^.*?\(\d{4}\)/)[0]; return d ? `<a href="${url(d)}" target="_blank" rel="noopener">${s}</a>` : s; };
 
 function halamanModul(m) {
-  const S = STATE[m.id] ??= awal(m), D = awal(m), R0 = m.hitung(D), z = m.solusi(R0), i = MODUL.indexOf(m), r = RSRC[m.r], h = SEJARAH[m.id];
+  const S = STATE[m.id] ??= awal(m), D = awal(m), R0 = m.hitung(D), z = m.solusi(R0), urut = [{ id: 'mulai', nama: 'Mulai' }, ...MODUL, ...RANGKUM], i = urut.indexOf(m), r = RSRC[m.r], h = SEJARAH[m.id];
   const tebak = m.efek.map(e => tebakan(m, e, R0)), tepat = TEPAT[m.id] ??= new Set();
-  const acak = m.kontrol.some(c => c.acak), sebelum = MODUL[i - 1], sesudah = MODUL[i + 1];
-  const bagian = [['cerita', 'Cerita'], ['ide', 'Ide dan rumus'], ['lab', 'Lab'], ['efek', 'Kalau diubah'], ['pseudo', 'Pseudocode'], ['r', 'Kode R'], ['solusi', 'Penyelesaian'], ['sejarah', 'Sejarah'], ['kuis', 'Cek pemahaman']];
+  const acak = m.kontrol.some(c => c.acak), sebelum = urut[i - 1], sesudah = urut[i + 1];
+  const bagian = [['cerita', 'Cerita'], ['ide', 'Ide dan rumus'], ['lab', 'Lab'], ['efek', 'Kalau diubah'], ['pseudo', 'Pseudocode'], ['r', 'Kode R'], ['solusi', 'Penyelesaian'], ['sejarah', 'Sejarah'], ['kuis', 'Cek pemahaman']].filter(([k]) => (k === 'pseudo' ? m.pseudo : k === 'sejarah' ? h : k === 'kuis' ? m.kuis : true));
   app.innerHTML = `
   <header class="top wrap"><h1>${m.nama}</h1><p>${m.tanya}</p></header>
   <nav class="jump wrap" aria-label="Bagian halaman">${bagian.map(([k, t]) => `<button data-go="${k}">${t}</button>`).join('')}</nav>
@@ -46,15 +46,15 @@ function halamanModul(m) {
       <div class="btns">${acak ? '<button class="b" id="acak">Acak ulang</button>' : ''}<button class="b" id="reset">Kembalikan nilai awal</button></div></div>
     <div><div class="nums"></div><p class="say" aria-live="polite"></p><div class="charts">${m.grafik.map(g => chartShell(g, g.full)).join('')}</div></div>
   </div></div></section>
-  <section id="s-efek" class="wrap"><h2>Kalau nilainya diubah</h2><div class="codehead"><p>Tebak dulu ke mana angkanya bergerak. Jawaban dan alasannya muncul setelah Anda memilih.</p><button class="b" id="semua">Tampilkan semua jawaban</button></div>
+  <section id="s-efek" class="wrap"><h2>Kalau nilainya diubah</h2><div class="codehead"><p>Tebak dulu ke mana angkanya bergerak. Jawaban dan alasannya muncul setelah Anda memilih.</p><button class="b" id="jawaban">Tampilkan semua jawaban</button></div>
     <ol class="tebak" role="list">${tebak.map((t, k) => `<li><h3>${m.efek[k].ubah}</h3><p>${t.q}</p><div class="btns" role="group" aria-label="Tebakan Anda">${t.opsi.map((o, j) => `<button class="b" data-j="${j}">${o}</button>`).join('')}</div><div aria-live="polite"><div class="hasil" hidden><p class="vonis"></p><p>${t.hasil}</p><p>${t.kenapa}</p><button class="b" data-efek="${k}" aria-label="Lihat di lab: ${m.efek[k].ubah}">Lihat di lab</button></div></div></li>`).join('')}</ol></section>
-  <section id="s-pseudo" class="wrap"><h2>Pseudocode</h2><p class="text" style="margin-bottom:12px">Angka yang disorot mengikuti slider di lab.</p><pre id="pseudo">${esc(m.pseudo).replace(/#.*/g, t => `<span class="c">${t}</span>`).replace(/\{(\w+)\}/g, '<span class="v" data-v="$1"></span>')}</pre>${m.catatan ? `<p class="text" style="margin-top:12px">${m.catatan}</p>` : ''}</section>
-  <section id="s-r" class="wrap"><h2>Kode R</h2><div class="codehead"><p>File: R/${m.r}.R${/cmdstanr/.test(r.kode) ? '. Bagian Stan memerlukan <code>cmdstanr</code> dan CmdStan.' : ''}</p><button class="b" id="salin">Salin kode</button></div><pre class="code" tabindex="0">${warnaiR(r.kode)}</pre>
+  ${m.pseudo ? `<section id="s-pseudo" class="wrap"><h2>Pseudocode</h2><p class="text" style="margin-bottom:12px">Angka yang disorot mengikuti slider di lab.</p><pre id="pseudo">${esc(m.pseudo).replace(/#.*/g, t => `<span class="c">${t}</span>`).replace(/\{(\w+)\}/g, '<span class="v" data-v="$1"></span>')}</pre>${m.catatan ? `<p class="text" style="margin-top:12px">${m.catatan}</p>` : ''}</section>` : ''}
+  <section id="s-r" class="wrap"><h2>Kode R</h2><div class="codehead"><p>File: R/${m.r}.R${/cmdstanr/.test(r.kode) ? '. Bagian Stan memerlukan <code>cmdstanr</code> dan CmdStan.' : ''}</p><div class="btns"><button class="b" id="salin">Salin kode</button><button class="b" id="ubah">Ubah dan jalankan</button></div></div><pre class="code" tabindex="0">${warnaiR(r.kode)}</pre>
     <div class="out"><h3>Keluaran saat dijalankan</h3><pre tabindex="0">${esc(r.hasil)}</pre></div></section>
   <section id="s-solusi" class="wrap"><h2>Penyelesaian</h2><ol class="steps">${z.langkah.map(t => `<li>${t}</li>`).join('')}</ol><p class="answer">${z.jawab}</p></section>
-  <section id="s-sejarah" class="wrap"><h2>Sejarah singkat</h2><p class="text">${h.mengapa}</p><ol class="lini" role="list">${h.lini.map(([t, siapa, isi, ref]) => `<li><b>${t}</b><h3>${siapa}</h3><p>${isi}</p><p class="src">${ref.map(cite).join(', ')}</p></li>`).join('')}</ol></section>
-  <section id="s-kuis" class="wrap"><h2>Cek pemahaman</h2><p class="text" id="maju"></p><ol class="soal">${m.kuis.map(k => `<li><p>${k.q}</p><div class="quiz">${k.opsi.map(([o], j) => `<button data-j="${j}">${o}</button>`).join('')}</div><p class="why" aria-live="polite"></p></li>`).join('')}</ol>
-    <div class="next"><a class="b" href="#${sebelum ? sebelum.id : 'mulai'}">Sebelumnya: ${sebelum ? sebelum.nama : 'Mulai'}</a><a class="b main" href="#${sesudah ? sesudah.id : 'pilih'}">Berikutnya: ${sesudah ? sesudah.nama : 'Memilih algoritma'}</a></div></section>`;
+  ${h ? `<section id="s-sejarah" class="wrap"><h2>Sejarah singkat</h2><p class="text">${h.mengapa}</p><ol class="lini" role="list">${h.lini.map(([t, siapa, isi, ref]) => `<li><b>${t}</b><h3>${siapa}</h3><p>${isi}</p><p class="src">${ref.map(cite).join(', ')}</p></li>`).join('')}</ol></section>` : ''}
+  ${m.kuis ? `<section id="s-kuis" class="wrap"><h2>Cek pemahaman</h2><p class="text" id="maju"></p><ol class="soal">${m.kuis.map(k => `<li><p>${k.q}</p><div class="quiz">${k.opsi.map(([o], j) => `<button data-j="${j}">${o}</button>`).join('')}</div><p class="why" aria-live="polite"></p></li>`).join('')}</ol></section>` : ''}
+  <div class="wrap"><div class="next"><a class="b" href="#${sebelum.id}">Sebelumnya: ${sebelum.nama}</a><a class="b main" href="#${sesudah.id}">Berikutnya: ${sesudah.nama}</a></div></div>`;
 
   const $ = q => app.querySelector(q), figs = [...app.querySelectorAll('.lab .chart')];
   dasar = new Set();
@@ -104,11 +104,12 @@ function halamanModul(m) {
   app.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go('s-' + b.dataset.go); });
   app.querySelectorAll('[data-efek]').forEach(b => { b.onclick = () => { stop(); Object.assign(S, awal(m), m.efek[b.dataset.efek].set); update(); go('s-lab'); }; });
   $('#salin').onclick = async e => {
-    const b = e.target;
-    try { await navigator.clipboard.writeText(r.kode); b.textContent = 'Kode tersalin'; }
-    catch { getSelection().selectAllChildren($('.code')); b.textContent = 'Terpilih, tekan Cmd/Ctrl + C'; }
+    const b = e.target, k = $('.code');
+    try { await navigator.clipboard.writeText(k.value ?? r.kode); b.textContent = 'Kode tersalin'; }
+    catch { k.select ? k.select() : getSelection().selectAllChildren(k); b.textContent = 'Terpilih, tekan Cmd/Ctrl + C'; }
     setTimeout(() => { b.textContent = 'Salin kode'; }, 2200);
   };
+  pasangR($('#s-r'), m.id, r.kode);
 
   // Guesses: one try each, then the answer stays open. Without a guess (j undefined) only the answer is shown.
   const jawabTebak = (li, k, j) => {
@@ -117,11 +118,14 @@ function halamanModul(m) {
     li.querySelectorAll('[data-j]').forEach((b, i) => { b.setAttribute('aria-disabled', 'true'); if (i === j) b.setAttribute('aria-pressed', 'true'); if (i === t.benar) b.classList.add('r'); else if (i === j) b.classList.add('s'); });
     li.querySelector('.vonis').innerHTML = j == null ? '' : j === t.benar ? '<b class="ok">✓ Tebakan Anda tepat.</b>' : '<b class="no">✕ Tebakan Anda meleset.</b>';
     hasil.hidden = false;
-    if (![...app.querySelectorAll('.hasil')].some(h => h.hidden)) $('#semua').hidden = true;
+    if (![...app.querySelectorAll('.hasil')].some(h => h.hidden)) $('#jawaban').hidden = true;
   };
   const kartu = [...app.querySelectorAll('.tebak li')];
   kartu.forEach((li, k) => li.querySelectorAll('[data-j]').forEach((b, j) => { b.onclick = () => jawabTebak(li, k, j); }));
-  $('#semua').onclick = () => { kartu.forEach((li, k) => jawabTebak(li, k)); $('.tebak [data-efek]').focus({ preventScroll: true }); };
+  $('#jawaban').onclick = () => { kartu.forEach((li, k) => jawabTebak(li, k)); $('.tebak [data-efek]').focus({ preventScroll: true }); };
+
+  redraw = update; update();
+  if (!m.kuis) return;
 
   // Questions: a wrong choice explains itself and may be changed. The module counts as done once all are right.
   const soal = [...app.querySelectorAll('.soal li')];
@@ -138,7 +142,6 @@ function halamanModul(m) {
   soal.forEach((li, n) => li.querySelectorAll('.quiz button').forEach((b, j) => { b.onclick = () => jawabSoal(n, j); }));
   for (const n of tepat) jawabSoal(n, m.kuis[n].benar);
   maju();
-  redraw = update; update();
 }
 
 const go = id => document.getElementById(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -153,8 +156,9 @@ function halamanMulai() {
     <div class="seqs"></div><p id="hsay" aria-live="polite"></p></div>
     ${chartShell({ judul: 'Keyakinan sebelum dan sesudah pelanggan terakhir' }, false)}</div></div>
   <section class="wrap"><h2>Warna selalu berarti sama</h2><div class="keys"><div style="--c:var(--prior)"><b>Prior</b>Keyakinan sebelum melihat data.</div><div style="--c:var(--data)"><b>Data dan likelihood</b>Apa yang diamati, dan seberapa cocok dengan tiap kemungkinan.</div><div style="--c:var(--post)"><b>Posterior</b>Keyakinan setelah melihat data, dihitung tepat menurut modelnya.</div><div style="--c:var(--algo)"><b>Hasil algoritma</b>Hitungan komputer yang mendekati posterior.</div></div></section>
-  <section class="wrap"><h2>Sebelas modul, dari dasar ke pemodelan</h2><p class="text" style="margin-bottom:26px" id="cara">Tiap modul berisi cerita kasus, lab interaktif, pseudocode, kode R yang sudah dijalankan, penyelesaian, dan sejarah singkat metodenya. Kata bergaris titik-titik, seperti posterior, bisa ditekan untuk melihat artinya. Urutannya disarankan, tetapi Anda bebas melompat.</p>
+  <section class="wrap"><h2>Dua belas modul, dari dasar ke pemodelan</h2><p class="text" style="margin-bottom:26px" id="cara">Tiap modul berisi cerita kasus, lab interaktif, pseudocode, kode R yang bisa diubah dan dijalankan, penyelesaian, dan sejarah singkat metodenya. Kata bergaris titik-titik, seperti posterior, bisa ditekan untuk melihat artinya. Urutannya disarankan, tetapi Anda bebas melompat.</p>
     <div class="path">${grups.map(g => `<div><h3>${g}</h3><ul>${MODUL.filter(m => m.grup === g).map(m => `<li><a href="#${m.id}"><b>${m.nama}</b><span>${m.tanya}</span></a></li>`).join('')}</ul></div>`).join('')}</div>
+    <p class="text" style="margin-top:34px">Setelah itu, <a href="#semua">Satu soal, semua cara</a> membandingkan algoritmanya pada kasus yang sama, dan <a href="#pilih">Memilih algoritma</a> merangkum kapan memakai yang mana.</p>
     <p class="hak">Teks dan grafik di situs ini berlisensi <a href="https://creativecommons.org/licenses/by/4.0/deed.id" target="_blank" rel="noopener">CC BY 4.0</a>, sedangkan kodenya berlisensi <a href="https://github.com/ridsonap/learn-bayesian/blob/main/LICENSE-CODE" target="_blank" rel="noopener">MIT</a>. Silakan dipakai ulang dengan menyebut Ridson Al Farizal P dan menautkan <a href="https://github.com/ridsonap/learn-bayesian" target="_blank" rel="noopener">sumbernya</a>.</p></section>`;
   const $ = q => app.querySelector(q);
   const g = { judul: 'Keyakinan sebelum dan sesudah pelanggan terakhir', baca: '<b>Sumbu X</b>: proporsi pelanggan puas yang mungkin. <b>Sumbu Y</b>: kepadatan peluang, makin tinggi makin dipercaya. Posterior hari ini menjadi prior untuk data berikutnya.',
@@ -177,16 +181,16 @@ function halamanMulai() {
 function halamanPilih() {
   const huruf = t => /^[A-Z]/.test(t[0]), istilah = [...ISTILAH.filter(huruf).sort((a, b) => a[0].localeCompare(b[0], 'id')), ...ISTILAH.filter(t => !huruf(t))];
   const rujukan = Object.values(REF).sort((a, b) => a[0].localeCompare(b[0], 'id'));
-  app.innerHTML = `<header class="top wrap"><h1>Memilih algoritma</h1><p>Mulai dari cara paling sederhana yang cukup untuk masalah Anda.</p></header>
+  app.innerHTML = `<header class="top wrap"><h1>Memilih algoritma</h1><p>Mulai dari cara paling sederhana yang cukup untuk masalah Anda. Halaman <a href="#semua">Satu soal, semua cara</a> menunjukkan semuanya pada kasus yang sama.</p></header>
   <section class="wrap" style="padding-top:0"><div class="x"><table class="stack"><thead><tr><th>Metode</th><th>Cocok untuk</th><th>Kelemahan</th><th>Di R</th></tr></thead><tbody>${PILIH.tabel.map(r => `<tr><td><a href="#${r[4]}">${r[0]}</a></td><td data-l="Cocok untuk">${r[1]}</td><td data-l="Kelemahan">${r[2]}</td><td data-l="Di R">${r[3]}</td></tr>`).join('')}</tbody></table></div></section>
-  <section class="wrap"><h2>Langkah kerja yang aman</h2><ol class="steps"><li>Tulis pertanyaan keputusan lebih dulu, misalnya “apakah proporsinya di atas 30%?”.</li><li>Pilih model dan prior, lalu periksa apakah prior itu menghasilkan data yang masuk akal sebelum memakai data asli.</li><li>Jalankan minimal empat rantai dari titik awal yang menyebar. Periksa <a href="#diagnostik">R-hat dan ESS</a>.</li><li>Bandingkan data simulasi dari posterior dengan data asli.</li><li>Ganti prior dengan pilihan lain yang wajar. Jika kesimpulan berubah, laporkan.</li></ol></section>
+  <section class="wrap"><h2>Langkah kerja yang aman</h2><ol class="steps"><li>Tulis pertanyaan keputusan lebih dulu, misalnya “apakah proporsinya di atas 30%?”.</li><li>Pilih model dan prior, lalu periksa apakah prior itu menghasilkan <a href="#cek">data tiruan yang masuk akal</a> sebelum memakai data asli.</li><li>Jalankan minimal empat rantai dari titik awal yang menyebar. Periksa <a href="#diagnostik">R-hat dan ESS</a>.</li><li>Bandingkan <a href="#cek">data tiruan dari posterior</a> dengan data asli.</li><li>Ganti prior dengan pilihan lain yang wajar. Jika kesimpulan berubah, laporkan.</li></ol></section>
   <section class="wrap"><h2>Istilah</h2><p class="text" style="margin-bottom:22px">Arti yang sama muncul di tiap modul jika kata bergaris titik-titik ditekan.</p><dl>${istilah.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
   <section class="wrap"><h2>Rujukan</h2><ul class="refs">${rujukan.map(([t, d]) => `<li>${t}${d ? ` <a href="${url(d)}" target="_blank" rel="noopener">${d.replace(/^https:\/\//, '')}</a>` : ''}</li>`).join('')}</ul></section>`;
   redraw = () => {};
 }
 
 function buka() {
-  const id = location.hash.slice(1), m = MODUL.find(q => q.id === id);
+  const id = location.hash.slice(1), m = HALAMAN.find(q => q.id === id);
   clearInterval(timer); timer = null; tutupArti();
   gambarNav(m ? id : id === 'pilih' ? 'pilih' : 'mulai');
   m ? halamanModul(m) : id === 'pilih' ? halamanPilih() : halamanMulai();

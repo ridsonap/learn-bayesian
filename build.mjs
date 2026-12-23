@@ -11,7 +11,7 @@ const parts = {
   '/*TEMA*/': read('src/theme.js').trimEnd(),
   '/*CSS*/': read('src/style.css'),
   '/*R*/': JSON.stringify(r).replace(/</g, '\\u003c'),
-  '/*JS*/': '{\n' + ['math', 'chart', 'history', 'istilah', 'modules', 'app'].map(n => read(`src/${n}.js`)).join('\n') + '\n}',
+  '/*JS*/': '{\n' + ['math', 'chart', 'history', 'istilah', 'modules', 'runr', 'app'].map(n => read(`src/${n}.js`)).join('\n') + '\n}',
 };
 let html = read('src/template.html');
 for (const [k, v] of Object.entries(parts)) html = html.replace(k, () => v);

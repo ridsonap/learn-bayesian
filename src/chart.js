@@ -32,6 +32,12 @@ const MARK = {
   h: (l, X, Y, B) => `<path d="M${B.l} ${num(Y(l.y))}H${B.r}" style="stroke:var(--c);stroke-width:1.5;stroke-dasharray:6 4"/>`,
 };
 
+// The title of the x axis sits under the middle of the plot. On a narrow screen it moves aside, and a long one shrinks
+function judulX(s, W) {
+  const w = 7 * s.x.lab.length, k = Math.min(1, W / w), tepi = k * w / 2;
+  return { x: clamp(((s.y.wide || 62) + W - 16) / 2, tepi, W - tepi), ukuran: 14 * k };
+}
+
 function drawPlot(box, s) {
   const W = box.clientWidth, H = s.h || 300;
   if (!W) return;
@@ -45,7 +51,7 @@ function drawPlot(box, s) {
   for (const t of yt) g += `<path d="M${B.l} ${num(Y(t.v))}H${B.r}" style="stroke:var(--grid)"/><text class="tick" x="${B.l - 8}" y="${num(Y(t.v) + 4.5)}" text-anchor="end">${t.label}</text>`;
   for (const t of xt) g += `<text class="tick" x="${num(X(t.v))}" y="${B.b + 19}" text-anchor="middle">${t.label}</text>`;
   g += `<path d="M${B.l} ${B.b}H${B.r}" style="stroke:var(--axis)"/>`;
-  if (s.x.lab) g += `<text class="axt" x="${(B.l + B.r) / 2}" y="${H - 8}" text-anchor="middle">${s.x.lab}</text>`;
+  if (s.x.lab) { const { x, ukuran } = judulX(s, W); g += `<text class="axt" style="font-size:${num(ukuran)}px" x="${num(x)}" y="${H - 8}" text-anchor="middle">${s.x.lab}</text>`; }
   if (s.y.lab) g += `<text class="axt" transform="translate(13 ${(B.t + B.b) / 2}) rotate(-90)" text-anchor="middle">${s.y.lab}</text>`;
   g += `<clipPath id="${id}"><rect x="${B.l}" y="${B.t - 6}" width="${B.r - B.l}" height="${B.b - B.t + 6}"/></clipPath><g clip-path="url(#${id})">`;
   for (const l of s.layers) g += `<g style="${col(l)}">${MARK[l.t](l, X, Y, B)}</g>`;
@@ -99,7 +105,7 @@ function hover(box, px, py) {
 }
 
 const KEY = {
-  line: l => `<svg width="22" height="10"><path d="M1 5H21" style="stroke:var(--${l.c || 'algo'});stroke-width:${l.dash ? 2 : 3};${l.dash ? 'stroke-dasharray:5 4' : ''}"/></svg>`,
+  line: l => `<svg width="22" height="10"><path d="M1 5H21" style="stroke:var(--${l.c || 'algo'});stroke-width:${l.dash ? 2 : 3};opacity:${l.o || 1};${l.dash ? 'stroke-dasharray:5 4' : ''}"/></svg>`,
   bars: l => `<svg width="14" height="12"><rect width="14" height="12" style="fill:var(--${l.c || 'algo'});opacity:${l.o || .35}"/></svg>`,
   dots: l => `<svg width="12" height="12"><circle cx="6" cy="6" r="5" style="fill:var(--${l.c || 'algo'});opacity:${l.o || 1}"/></svg>`,
   cross: l => `<svg width="12" height="12"><path d="M2 2l8 8m0-8l-8 8" style="stroke:var(--${l.c || 'algo'});stroke-width:2.5"/></svg>`,

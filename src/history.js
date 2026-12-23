@@ -35,6 +35,11 @@ const REF = {
   gelman92: ['Gelman & Rubin (1992). Inference from iterative simulation using multiple sequences.', '10.1214/ss/1177011136'],
   geyer: ['Geyer (1992). Practical Markov chain Monte Carlo.', '10.1214/ss/1177011137'],
   vehtari21: ['Vehtari dkk. (2021). Rank-normalization, folding, and localization: an improved R-hat.', '10.1214/20-BA1221'],
+  guttman: ['Guttman (1967). The use of the concept of a future observation in goodness-of-fit problems.', '10.1111/j.2517-6161.1967.tb00676.x'],
+  box: ['Box (1980). Sampling and Bayes’ inference in scientific modelling and robustness.', '10.2307/2982063'],
+  rubin: ['Rubin (1984). Bayesianly justifiable and relevant frequency calculations for the applied statistician.', '10.1214/aos/1176346785'],
+  gelman96: ['Gelman, Meng & Stern (1996). Posterior predictive assessment of model fitness via realized discrepancies. <i>Statistica Sinica</i> 6, 733–807.', 'https://www3.stat.sinica.edu.tw/statistica/oldpdf/A6n41.pdf'],
+  gabry: ['Gabry dkk. (2019). Visualization in Bayesian workflow.', 'arXiv:1709.01449'],
   stein: ['Stein (1956). Inadmissibility of the usual estimator for the mean of a multivariate normal distribution.', '10.1525/9780520313880-018'],
   james: ['James & Stein (1961). Estimation with quadratic loss. Tautan menuju cetak ulang 1992.', '10.1007/978-1-4612-0919-5_30'],
   lindley: ['Lindley & Smith (1972). Bayes estimates for the linear model.', '10.1111/j.2517-6161.1972.tb00885.x'],
@@ -123,6 +128,15 @@ const SEJARAH = {
       ['1992', 'Andrew Gelman & Donald Rubin', 'Memperingatkan bahwa MCMC yang dipakai begitu saja bisa menyesatkan. Usul mereka: jalankan beberapa rantai dari titik awal yang menyebar, lalu bandingkan. Dari sinilah R-hat.', ['gelman92']],
       ['1992', 'Charles Geyer', 'Dalam edisi jurnal yang sama ia menganjurkan satu rantai panjang, dengan galat yang dihitung memakai metode deret waktu. Cara menghitung ESS sekarang memakai teknik dari makalah ini.', ['geyer', 'vehtari21']],
       ['2021', 'Aki Vehtari dkk.', 'Menunjukkan bahwa R-hat lama bisa meloloskan rantai yang bermasalah, misalnya jika ekornya tebal atau sebarannya berbeda antar-rantai. Versi barunya memakai peringkat.', ['vehtari21']],
+    ],
+  },
+  cek: {
+    mengapa: 'Posterior dihitung dengan menganggap modelnya benar. Jika modelnya jauh dari kenyataan, hasilnya tetap keluar rapi, dan bisa sangat menyesatkan. Karena itu modelnya sendiri perlu diperiksa.',
+    lini: [
+      ['1967', 'Irwin Guttman', 'Menilai model dengan membandingkan data yang teramati dengan ramalan untuk pengamatan mendatang. Contohnya mencakup distribusi binomial, Poisson, dan normal.', ['guttman', 'gelman96']],
+      ['1980–1984', 'George Box & Donald Rubin', 'Box melihat dua bagian dalam sebuah model: ramalannya dipakai untuk mengkritik model, dan posteriornya untuk estimasi. Ramalan itu ia ambil dari prior. Rubin menyarankan ramalan dari posterior, dan memberi definisi formalnya.', ['box', 'rubin', 'gelman96']],
+      ['1996', 'Andrew Gelman, Xiao-Li Meng & Hal Stern', 'Memperluasnya untuk ukuran ketidakcocokan yang lebih umum, dengan simulasi dari posterior. Contoh pembukanya model Poisson untuk pemindaian otak, yang ternyata jelas tidak cocok dengan datanya.', ['gelman96']],
+      ['2019', 'Jonah Gabry dkk.', 'Menganjurkan melihat data tiruan dari prior sebelum menghitung posterior. Dalam contoh polusi udara mereka, prior lebar yang kadang dianjurkan menghasilkan data yang sama sekali mustahil.', ['gabry']],
     ],
   },
   hierarki: {

@@ -1,6 +1,6 @@
 # Belajar Bayesian
 
-Web interaktif berbahasa Indonesia untuk belajar statistik Bayesian. Geser angkanya, lihat grafiknya berubah, lalu cocokkan dengan kode R yang sudah dijalankan.
+Web interaktif berbahasa Indonesia untuk belajar statistik Bayesian. Geser angkanya, lihat grafiknya berubah, lalu cocokkan dengan kode R yang bisa diubah dan dijalankan di halamannya.
 
 **Buka halamannya: https://ridsonap.github.io/learn-bayesian/**
 
@@ -18,19 +18,28 @@ Web interaktif berbahasa Indonesia untuk belajar statistik Bayesian. Geser angka
 | [Gibbs sampling](https://ridsonap.github.io/learn-bayesian/#gibbs) | Berapa tambahan panen untuk setiap kilogram pupuk? |
 | [Hamiltonian Monte Carlo](https://ridsonap.github.io/learn-bayesian/#hmc) | Dosis pestisida mana yang mematikan separuh hama? |
 | [Diagnostik: R-hat dan ESS](https://ridsonap.github.io/learn-bayesian/#diagnostik) | Dua timbangan berselisih. Kapan rantai MCMC layak dipercaya? |
+| [Memeriksa prior dan model](https://ridsonap.github.io/learn-bayesian/#cek) | Cukupkah lima paket infus per pekan untuk pasien keracunan makanan? |
 | [Model hierarkis](https://ridsonap.github.io/learn-bayesian/#hierarki) | Kecamatan mana yang termiskin, jika sebagian sampelnya sangat kecil? |
 
-Tiap modul memuat cerita kasus, ide dan rumus, lab dengan slider, tebakan tentang akibat mengubah nilai, pseudocode, kode R beserta keluarannya, penyelesaian, sejarah singkat metodenya, dan tiga soal. Istilah teknis bergaris titik-titik, dan artinya muncul jika ditekan. Halaman [Memilih algoritma](https://ridsonap.github.io/learn-bayesian/#pilih) merangkum kapan memakai yang mana, istilah, dan semua rujukan.
+Tiap modul memuat cerita kasus, ide dan rumus, lab dengan slider, tebakan tentang akibat mengubah nilai, pseudocode, kode R beserta keluarannya, penyelesaian, sejarah singkat metodenya, dan tiga soal. Istilah teknis bergaris titik-titik, dan artinya muncul jika ditekan.
+
+Dua halaman lain merangkum semuanya. [Satu soal, semua cara](https://ridsonap.github.io/learn-bayesian/#semua) mengerjakan satu kasus dengan enam algoritma, sehingga jawaban dan galatnya bisa dibandingkan. [Memilih algoritma](https://ridsonap.github.io/learn-bayesian/#pilih) berisi kapan memakai yang mana, daftar istilah, dan semua rujukan.
 
 Tampilannya mengikuti tema terang atau gelap di perangkat. Tombol bulan atau matahari di sebelah judul (di HP, di sebelah menu modul) menggantinya, dan pilihan itu diingat di browser.
 
+## Menjalankan kode R di halaman
+
+Tombol “Ubah dan jalankan” di bagian Kode R menjalankan skripnya di browser dengan [webR](https://docs.r-wasm.org/webr/latest/). Kodenya tidak dikirim ke mana pun. Yang diunduh adalah R dan package-nya, sekitar 50 MB, dari webr.r-wasm.org dan repo.r-wasm.org, dan baru dimulai setelah tombol Jalankan ditekan. Selain itu, halaman ini tidak memuat apa pun dari situs lain.
+
+Bagian Stan tidak ikut, karena CmdStan tidak bisa berjalan di browser.
+
 ## Menjalankan di komputer sendiri
 
-Unduh repo ini, lalu buka `index.html` di browser. Tidak perlu server atau internet.
+Unduh repo ini, lalu buka `index.html` di browser. Tidak perlu server, dan internet hanya diperlukan untuk tombol Jalankan. Di Firefox dan Safari, tombol itu tidak berfungsi jika halamannya dibuka dari berkas.
 
 Skrip di folder `R/` bisa dijalankan sendiri-sendiri. Yang diperlukan:
 
-- `tidyverse` untuk semua skrip, dan `posterior` untuk skrip 06 sampai 09;
+- `tidyverse` untuk semua skrip, dan `posterior` untuk skrip 06, 07, 08, dan 09;
 - `cmdstanr` dan CmdStan untuk bagian Stan di `08_hmc.R` dan `10_hierarkis.R`.
 
 ## Mengubah isinya
@@ -44,11 +53,14 @@ Rscript R/03_grid.R > R/output/03_grid.txt
 # susun ulang halaman
 node build.mjs
 
-# cocokkan hitungan JavaScript dengan R (memerlukan posterior dan jsonlite)
+# cocokkan hitungan JavaScript dengan R (memerlukan tidyverse, posterior, dan jsonlite)
 Rscript tests/check.R
 
 # uji isi: tebakan, soal, istilah, dan angka yang dikutip dari R
 node tests/content.mjs
+
+# uji tombol Jalankan: kode, package, dan keadaan ketika R gagal dimuat atau berhenti
+node tests/runr.mjs
 
 # uji pilihan tema
 node tests/theme.mjs
@@ -60,6 +72,7 @@ node tests/theme.mjs
 | `src/modules.js` | Teks, slider, dan grafik tiap modul |
 | `src/istilah.js` | Arti istilah yang muncul jika katanya ditekan |
 | `src/history.js` | Sejarah singkat dan daftar rujukan |
+| `src/runr.js` | Menjalankan kode R di browser |
 | `src/chart.js`, `src/app.js`, `src/style.css` | Penggambar grafik, navigasi, dan tampilan |
 | `src/theme.js` | Pilihan tema terang dan gelap |
 

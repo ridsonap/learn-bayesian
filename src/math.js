@@ -60,16 +60,29 @@ function betaInv(p, a, b) {
   return (lo + hi) / 2;
 }
 
-// Draws from Beta(a, b) with a, b >= 1, as a ratio of gammas (Marsaglia & Tsang 2000)
-function betaDraws(n, a, b, R) {
-  const gamma = k => {
-    const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
-    for (;;) {
-      const x = R.n(), v = (1 + c * x) ** 3;
-      if (v > 0 && Math.log(R.u()) < x * x / 2 + d - d * v + d * Math.log(v)) return d * v;
-    }
-  };
-  return Array.from({ length: n }, () => { const g = gamma(a); return g / (g + gamma(b)); });
+// One draw from Gamma(k, 1) (Marsaglia & Tsang 2000)
+function gammaDraw(k, R) {
+  if (k < 1) return gammaDraw(k + 1, R) * R.u() ** (1 / k);
+  const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+  for (;;) {
+    const x = R.n(), v = (1 + c * x) ** 3;
+    if (v > 0 && Math.log(R.u()) < x * x / 2 + d - d * v + d * Math.log(v)) return d * v;
+  }
+}
+const betaDraws = (n, a, b, R) => Array.from({ length: n }, () => { const g = gammaDraw(a, R); return g / (g + gammaDraw(b, R)); });
+
+// Counts with mean l. A small size k makes them clump (negative binomial); k = Infinity gives Poisson
+function countDraw(l, k, R) {
+  const m = k === Infinity ? l : l / k * gammaDraw(k, R);
+  if (m > 500) return Math.round(m + Math.sqrt(m) * R.n());
+  let y = 0, p = Math.exp(-m), u = R.u() - p;
+  while (u > 0 && y < 2000) { p *= m / ++y; u -= p; }
+  return y;
+}
+function countPmf(l, k, top) {
+  const q = l / (k + l), p = [k === Infinity ? Math.exp(-l) : (1 - q) ** k];
+  for (let j = 0; j < top; j++) p.push(p[j] * (k === Infinity ? l : (k + j) * q) / (j + 1));
+  return p;
 }
 
 const normPdf = (x, m = 0, s = 1) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
@@ -234,22 +247,23 @@ function regressionPosterior(y, x, sigma) {
 }
 
 function hmc(logPost, grad, start, eps, L, n, R) {
-  const draws = [];
+  const draws = [], d = start.length;
+  const move = (v, s, g) => { const o = new Array(d); for (let j = 0; j < d; j++) o[j] = v[j] + s * g[j]; return o; };
+  const kinetic = p => { let k = 0; for (let j = 0; j < d; j++) k += p[j] ** 2; return k / 2; };
   let q = start, acc = 0, last;
   for (let i = 0; i < n; i++) {
-    const p0 = [R.n(), R.n()], u = R.u(), h0 = -logPost(q) + (p0[0] ** 2 + p0[1] ** 2) / 2;
-    let z = q, g = grad(z), p = [p0[0] + eps / 2 * g[0], p0[1] + eps / 2 * g[1]];
+    const p0 = start.map(() => R.n()), u = R.u(), h0 = -logPost(q) + kinetic(p0);
+    let z = q, p = move(p0, eps / 2, grad(z));
     const path = [z], dh = [0];
     for (let l = 1; l <= L; l++) {
-      z = [z[0] + eps * p[0], z[1] + eps * p[1]];
-      g = grad(z);
-      const half = [p[0] + eps / 2 * g[0], p[1] + eps / 2 * g[1]];
-      dh.push(-logPost(z) + (half[0] ** 2 + half[1] ** 2) / 2 - h0);
+      z = move(z, eps, p);
+      const g = grad(z), half = move(p, eps / 2, g);
+      dh.push(-logPost(z) + kinetic(half) - h0);
       path.push(z);
-      p = l < L ? [p[0] + eps * g[0], p[1] + eps * g[1]] : half;
+      p = l < L ? move(p, eps, g) : half;
     }
-    const d = dh[L], ok = Number.isFinite(d) && Math.log(u) < -d;
-    last = { path, dh, ok, ratio: Number.isFinite(d) ? Math.min(1, Math.exp(-d)) : 0, from: q };
+    const gap = dh[L], ok = Number.isFinite(gap) && Math.log(u) < -gap;
+    last = { path, dh, ok, ratio: Number.isFinite(gap) ? Math.min(1, Math.exp(-gap)) : 0, from: q };
     if (ok) { q = z; acc++; }
     draws.push(q);
   }
@@ -281,9 +295,69 @@ function hierarchicalBayes(y, se) {
   };
 }
 
+// Weekly counts on a grid: log mean from -5 to 5 and, if they may clump, log size with prior Normal(0, 1).
+// Sliders only change the prior of the mean, so for each mean the size is summed out once.
+function countModel(y, clumped) {
+  const n = y.length, top = 60, sizes = clumped ? seq(-4, 5, 31).map(Math.exp) : [Infinity];
+  const ways = Array.from({ length: n + 1 }, (_, j) => Math.exp(lgamma(n + 1) - lgamma(j + 1) - lgamma(n - j + 1)));
+  return seq(-5, 5, 101).map(Math.exp).map(l => {
+    const cells = sizes.map(k => { const pmf = countPmf(l, k, top); return { pmf, lp: sum(y.map(v => Math.log(pmf[v]))) - (clumped ? Math.log(k) ** 2 / 2 : 0) }; });
+    const best = Math.max(...cells.map(c => c.lp)), w = cells.map(c => Math.exp(c.lp - best)), W = sum(w);
+    const row = { l, lp: best + Math.log(W), sizes, w: w.map(v => v / W), pmf: Array(top + 1).fill(0), empty: Array(n + 1).fill(0), busiest: Array(top + 1).fill(0) };
+    cells.forEach(({ pmf }, i) => {
+      let cdf = 0, before = 0;
+      pmf.forEach((p, j) => { const upto = (cdf += p) ** n; row.pmf[j] += row.w[i] * p; row.busiest[j] += row.w[i] * (upto - before); before = upto; });
+      ways.forEach((c, j) => { row.empty[j] += row.w[i] * c * pmf[0] ** j * (1 - pmf[0]) ** (n - j); });
+    });
+    return row;
+  });
+}
+function countWeights(model, centre, width) {
+  const lp = model.map(r => r.lp - (Math.log(r.l / centre) / width) ** 2 / 2), best = Math.max(...lp), w = lp.map(v => Math.exp(v - best)), W = sum(w);
+  return w.map(v => v / W);
+}
+// What the fitted model expects of a new week, and of twelve new weeks: how many stay empty, how busy the busiest is
+function countPosterior(model, centre, width) {
+  const p = countWeights(model, centre, width), mix = key => model[0][key].map((_, j) => sum(model.map((r, i) => p[i] * r[key][j])));
+  const pmf = mix('pmf'), empty = mix('empty'), busiest = mix('busiest');
+  return { p, pmf, empty, busiest, over: c => 1 - sum(pmf.slice(0, c + 1)), emptyFrom: c => sum(empty.slice(c)), busiestFrom: c => 1 - sum(busiest.slice(0, c)) };
+}
+const pickFrom = (w, R) => { let u = R.u(), i = 0; while (i < w.length - 1 && (u -= w[i]) > 0) i++; return i; };
+function replicateWeeks(model, p, n, R) {
+  const r = model[pickFrom(p, R)], k = r.sizes[pickFrom(r.w, R)];
+  return Array.from({ length: n }, () => countDraw(r.l, k, R));
+}
+
+// The household question, P(theta > cut) with prior Beta(2, 8) and y of n, answered by six methods.
+// `se` is how far an answer usually misses. For the grid it is the largest miss, half a step wide.
+// What one step of a chain is worth comes from a long run, because a short one cannot tell.
+const WORTH = {};
+function sharedProblem(y, n, cut, N, seed) {
+  const a = 2 + y, b = 8 + n - y, exact = 1 - betaCdf(cut, a, b), yes = t => +(t > cut), R = k => rng(seed + k * 1e6);
+  const lp = e => a * e - (a + b) * log1pexp(e), slope = e => a - (a + b) * plogis(e);
+  const points = gridPosterior(N, y, n, t => betaPdf(t, 2, 8)), direct = betaDraws(N, a, b, R(1)), prior = betaDraws(N, 2, 8, R(2));
+  const lw = prior.map(t => y * Math.log(t) + (n - y) * Math.log1p(-t)), top = Math.max(...lw), raw = lw.map(l => Math.exp(l - top)), z = sum(raw), w = raw.map(v => v / z);
+  const spread = sum(seq(0.0005, 0.9995, 1000).map(t => betaPdf(t, a, b) ** 2 / betaPdf(t, 2, 8) * (yes(t) - exact) ** 2)) / 1000;
+  const peak = logit(a / (a + b)), sd = 1 / Math.sqrt(a * b / (a + b));
+  const runs = [(k, r) => metropolis(lp, 0, 0.9, k, r).draws, (k, r) => hmc(([e]) => lp(e), ([e]) => [slope(e)], [0], 0.25, 3, k, r).draws.map(d => d[0])];
+  const chain = (i, k, r) => runs[i](k + 100, r).slice(100).map(plogis);
+  const worth = WORTH[[a, b, cut]] ??= runs.map((_, i) => { const x = chain(i, 8000, rng(i + 1)); return [x.map(yes), x].map(v => essMean([v])).find(Number.isFinite) / 8000; });
+  const steps = i => { const x = chain(i, N, R(3 + i)), ess = worth[i] * N; return { x, ess, p: mean(x.map(yes)), se: Math.sqrt(exact * (1 - exact) / ess) }; };
+  return {
+    a, b, exact,
+    grid: { x: points.x, w: points.p, p: points.above(cut), se: betaPdf(cut, a, b) / (N - 1) / 2 },
+    direct: { x: direct, p: mean(direct.map(yes)), se: Math.sqrt(exact * (1 - exact) / N), ess: N },
+    importance: { x: prior, w, p: sum(prior.map((t, i) => yes(t) * w[i])), se: Math.sqrt(spread / N), ess: 1 / sum(w.map(v => v * v)) },
+    laplace: { peak, sd, p: 1 - normCdf(logit(cut), peak, sd) },
+    metropolis: steps(0),
+    hmc: steps(1),
+  };
+}
+
 // Case data shared by the pages and the tests ----
 const KASUS = {
   antre: [4, 7, 3, 6, 5, 8, 4],
+  pekan: [0, 2, 0, 7, 0, 1, 0, 0, 9, 1, 4, 0],
   pupuk: [20, 25, 30, 35, 40, 45, 50, 55],
   hasil: [41.2, 41.0, 47.1, 46.3, 53.4, 51.2, 58.0, 57.3],
   dosis: [-0.86, -0.3, -0.05, 0.73], mati: [0, 1, 3, 5], ekor: 5,
